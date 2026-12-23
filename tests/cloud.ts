@@ -1,0 +1,102 @@
+import { PGlite } from "@electric-sql/pglite";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+test("Hosted schema with simulated auth identities", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+ create role anon;
+ create role authenticated;
+ create schema auth;
+ create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb);
+ create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+ `);
+  await db.exec(readFileSync("supabase/migrations/001_leadtrack.sql", "utf8"));
+  const ids = Array.from({ length: 5 }, () => randomUUID());
+  await db.query(
+    "insert into auth.users values($1,'owner@example.test','{}')",
+    [ids[0]],
+  );
+  await db.query(
+    "insert into leadtrack.users(identity_id,email,name,role) values($1,'owner@example.test','Owner','owner')",
+    [ids[0]],
+  );
+  for (const i of [1, 2, 3, 4]) {
+    const role = i < 3 ? "do" : "agent";
+    await db.query("insert into auth.users values($1,$2,$3)", [
+      ids[i],
+      i + "@example.test",
+      JSON.stringify({
+        leadtrack: { name: "Demo" + i, role, manager: i < 3 ? null : i - 1 },
+      }),
+    ]);
+  }
+  await db.exec("set role anon");
+  await assert.rejects(db.query("select public.leadtrack_api('home')"));
+  await db.exec("set role authenticated");
+  await assert.rejects(db.query("select * from leadtrack.users"));
+  async function rpc(i: number, route: string, body?: object) {
+    await db.query("select set_config('test.uid',$1,false)", [ids[i]]);
+    const r = await db.query<{ data: Record<string, unknown> }>(
+      "select public.leadtrack_api($1,$2) as data",
+      [route, body ? JSON.stringify(body) : null],
+    );
+    return r.rows[0].data;
+  }
+  assert.equal((await rpc(0, "home")).users instanceof Array, true);
+  const sample = {
+    name: "Demo",
+    mobile: "9000000001",
+    expected: "200",
+    note: "Test",
+    visit: true,
+  };
+  assert.equal((await rpc(3, "leads", sample)).id, 1);
+  assert.equal((await rpc(3, "leads", sample)).status, 409);
+  assert.equal((await rpc(2, "leads/1")).status, 404);
+  assert.equal((await rpc(4, "leads/1")).status, 404);
+  assert.equal((await rpc(1, "leads/1")).history instanceof Array, true);
+  const month = new Date(Date.now() + 19800000).toISOString().slice(0, 7);
+  const target = {
+    month,
+    agent: 4,
+    leads: "5",
+    meetings: "3",
+    policies: "4",
+    premium: "5000",
+  };
+  assert.equal((await rpc(2, "targets", target)).status, 403);
+  assert.deepEqual(await rpc(1, "targets", target), {});
+  await rpc(3, "leads/1", {
+    ...sample,
+    stage: "Policy Issued",
+    actual: "100.01",
+    revision: 1,
+  });
+  const [row] = Object.values(await rpc(1, "dashboard/" + month)) as Record<
+    string,
+    number
+  >[];
+  assert.equal(row.collected, 10001);
+  assert.equal(row.policies, 4);
+  assert.equal(row.visits, 2);
+  await rpc(3, "leads/1", { ...sample, stage: "Met", revision: 2 });
+  assert.equal(
+    (
+      Object.values(await rpc(3, "dashboard/" + month))[0] as Record<
+        string,
+        number
+      >
+    ).issued,
+    0,
+  );
+});
+test("Vercel output includes the HTML and its assets", () => {
+  const html = readFileSync("dist/index.html", "utf8");
+  for (const asset of ["main.css", "main.js"]) {
+    assert.ok(html.includes("/" + asset));
+    assert.ok(readFileSync("dist/" + asset).length);
+  }
+});

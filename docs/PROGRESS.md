@@ -46,3 +46,8 @@ Use Not started, In progress, Blocked or Verified. Mark Verified only after the 
 - Added migration 003, dashboard and target endpoints, role-specific UI and tests. Q2 and Q7 provisional rules applied. Missing targets suppress team percentages until complete.
 - Baseline passed. Fixed test fixture order for agent creation and month-boundary visits. Final tsc, ESLint and npm test including build passed. Covered TC06, TC10, TC19, TC20, TC23, IST boundaries, zero targets and unauthorized writes. Local port 4173 returned HTTP 200 for all three dashboard roles. UI tested with jsdom.
 - User selected Vercel and Supabase. No cloud project access configured. Confirm destinations and authorized access, implement hosted database and authentication with server-side policies, verify clean setup and complete release checklist before P4. No live deployment or repository push.
+
+## P3 cloud preparation
+
+- Found STATIC_BUILD_NO_OUT_DIR in the Vercel deployment of 21b0562. Configured dist and added index.html. Added a Vercel API using Supabase Auth and a private PostgreSQL schema with an authenticated RPC.
+- Local typecheck, lint and npm test passed, including disposable PostgreSQL with simulated Auth identities. Cloud secrets, live migration, owner provisioning and end-to-end hosted verification remain to be confirmed. See README for setup.

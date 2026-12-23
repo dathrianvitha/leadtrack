@@ -1,3 +1,4 @@
+import { copyFile } from "node:fs/promises";
 import { build } from "esbuild-wasm";
 await build({
   entryPoints: ["src/main.tsx"],
@@ -6,3 +7,4 @@ await build({
   minify: true,
   jsx: "automatic",
 });
+await copyFile("index.html", "dist/index.html");

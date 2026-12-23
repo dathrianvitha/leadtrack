@@ -54,9 +54,13 @@ function App() {
       });
       if (!r.ok) {
         setNotice(
-          action === "login"
-            ? "Email or password is incorrect."
-            : "Could not save. Check permissions, fields and duplicates.",
+          r.status === 503
+            ? "Sign-in service is not configured or unavailable."
+            : r.status === 429
+              ? "Too many attempts. Please try later."
+              : action === "login"
+                ? "Email or password is incorrect."
+                : "Could not save. Check permissions, fields and duplicates.",
         );
         if (action !== "login") await load();
         return;

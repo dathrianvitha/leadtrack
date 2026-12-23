@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -18,11 +19,12 @@
     "start": "node --env-file-if-exists=.env server/start.ts",
     "seed": "node --env-file-if-exists=.env server/setup.ts --seed",
     "owner": "node --env-file-if-exists=.env server/setup.ts",
-    "test": "npm run build && node --test tests/app.ts tests/ui.ts",
-    "lint": "eslint src server tests",
+    "test": "npm run build && node --test tests/app.ts tests/ui.ts tests/cloud.ts",
+    "lint": "eslint src server api tests",
     "typecheck": "tsc"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/jsdom": "^30.0.0",
     "jsdom": "^31.3.0"
   }

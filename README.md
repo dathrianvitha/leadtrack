@@ -54,4 +54,19 @@ Rebuild and restart the local server after upgrading. The database upgrades auto
 
 The month follows IST. Each creation and visit counts once by its timestamp. Policies and actual premium use current issuance time. Reversing issuance removes the original credit. Reissuing credits the new month. Team percentages require all agents to have targets. A zero or missing denominator displays a dash. Meetings currently include logged visits only.
 
-The local server and SQLite file are for local use. Live Vercel and Supabase integration is pending. Do not upload the local database or reuse demo credentials.
+The local server and SQLite file are for local use. Vercel uses the separate cloud entry point below. Do not upload the local database or reuse demo credentials.
+
+## Vercel and Supabase
+
+1. Use an empty Supabase project. Disable public signups in Auth. Run [the cloud migration](supabase/migrations/001_leadtrack.sql) once in SQL Editor. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
+2. In Auth create one confirmed email/password user with a strong unique password. Verify the user ID. Replace the placeholder below with that UUID in SQL Editor. Expect one inserted row. Only one owner is allowed.
+
+~~~sql
+insert into leadtrack.users(identity_id,name,email,role)
+select id,'Workspace owner',email,'owner' from auth.users
+where id='REPLACE_WITH_CONFIRMED_USER_UUID'::uuid and email_confirmed_at is not null;
+~~~
+
+3. In the Vercel project use repository root, Other preset, Node 24, npm run build and dist. Remove conflicting overrides. Set Production variables SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY from the same Supabase project. Mark the last value Sensitive and never commit it. The secret is used only for server-side Auth provisioning. Keep untrusted previews separate from production credentials.
+4. Deploy the current main commit after setting variables. Verify the root loads and GET /api/home without cookies returns 401. A 503 indicates missing configuration or an unavailable service. Sign in as owner and create dummy DO and agent accounts through Team. Test separate scopes, issuance, reversal and targets on the live URL.
+5. The hosted cookie expires with the Supabase access token. Sign in again after expiry. Signing out clears the browser cookie. Never use local demo passwords online.
