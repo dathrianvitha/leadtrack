@@ -1,0 +1,155 @@
+import { createServer } from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createUser, open, passwordHash } from "./db.ts";
+
+export function app(db: ReturnType<typeof open>) {
+  const dummy = passwordHash(randomBytes(32).toString("hex"));
+  return createServer(async (req, res) => {
+    const send = (code: number, data: unknown = {}) => {
+      res.writeHead(code, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(data));
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    );
+    const path = req.url;
+    try {
+      if (!/^127\.0\.0\.1:\d+$/.test(req.headers.host || "")) return send(403);
+      if (
+        req.method === "GET" &&
+        (path === "/" || path === "/main.js" || path === "/main.css")
+      ) {
+        const file = path === "/" ? "index.html" : "dist" + path;
+        res.setHeader(
+          "Content-Type",
+          path === "/"
+            ? "text/html"
+            : path.endsWith("css")
+              ? "text/css"
+              : "text/javascript",
+        );
+        res.end(readFileSync(file));
+        return;
+      }
+      const token =
+        req.headers.cookie?.match(/(?:^|; *)lt=([a-f0-9]{64})(?:;|$)/)?.[1] ||
+        "";
+      const me = db
+        .prepare(
+          "select id,name,email,role,manager from users join sessions on uid=id where token=? and expires>?",
+        )
+        .get(token, Date.now());
+      if (req.method === "GET") {
+        if (!me) return send(401);
+        if (path === "/admin" && me.role === "agent") return send(403);
+        if (path !== "/api/home" && path !== "/admin") return send(404);
+        const columns = "select id,name,email,manager,role from users ";
+        const users =
+          me.role === "owner"
+            ? db.prepare(columns + "order by name").all()
+            : me.role === "do"
+              ? db.prepare(columns + "where manager=? order by name").all(me.id)
+              : [];
+        return send(200, {
+          me,
+          users,
+          catalog:
+            me.role === "owner"
+              ? db.prepare("select * from catalog order by kind,name").all()
+              : [],
+        });
+      }
+      if (
+        req.method !== "POST" ||
+        req.headers["content-type"] !== "application/json" ||
+        (req.headers.origin &&
+          req.headers.origin !== "http://" + req.headers.host)
+      )
+        return send(403);
+      let raw = "";
+      req.setEncoding("utf8");
+      for await (const part of req) {
+        raw += part;
+        if (raw.length > 4096) return send(413);
+      }
+      const b = JSON.parse(raw);
+      if (path === "/api/logout") {
+        db.prepare("delete from sessions where token=?").run(token);
+        res.setHeader(
+          "Set-Cookie",
+          "lt=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+        );
+        return send(200);
+      }
+      if (path === "/api/login") {
+        const user = db
+          .prepare("select id,hash from users where email=?")
+          .get(String(b.email).trim());
+        const hash = String(user?.hash || dummy);
+        const candidate = passwordHash(String(b.password), hash.split(":")[0]);
+        if (
+          !timingSafeEqual(Buffer.from(candidate), Buffer.from(hash)) ||
+          !user
+        )
+          return send(401);
+        const key = randomBytes(32).toString("hex");
+        db.prepare("delete from sessions where token=? or expires<=?").run(
+          token,
+          Date.now(),
+        );
+        db.prepare("insert into sessions values(?,?,?)").run(
+          key,
+          user.id,
+          Date.now() + 28800000,
+        );
+        res.setHeader(
+          "Set-Cookie",
+          "lt=" + key + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800",
+        );
+        return send(200);
+      }
+      if (!me || me.role === "agent") return send(403);
+      if (path === "/api/users") {
+        if (b.role !== "agent" && !(me.role === "owner" && b.role === "do"))
+          return send(403);
+        let manager = null;
+        if (b.role === "agent") {
+          manager = Number(b.manager || me.id);
+          if (
+            manager !== me.id &&
+            (me.role !== "owner" ||
+              !db
+                .prepare("select id from users where role='do' and id=?")
+                .get(manager))
+          )
+            return send(403);
+        }
+        if (typeof b.password !== "string") return send(400);
+        createUser(db, b.name, b.email.trim(), b.password, b.role, manager);
+        return send(201);
+      }
+      if (path === "/api/catalog" && me.role === "owner") {
+        const name = b.name.trim();
+        if (!name || name.length > 80) return send(400);
+        if (b.id)
+          db.prepare("update catalog set name=?, archived=? where id=?").run(
+            name,
+            b.archived ? 1 : 0,
+            b.id,
+          );
+        else
+          db.prepare("insert into catalog(kind,name) values(?,?)").run(
+            b.kind,
+            name,
+          );
+        return send(200);
+      }
+      return send(403);
+    } catch {
+      return send(400);
+    }
+  });
+}

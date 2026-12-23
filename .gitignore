@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.local/
+.env*
+!.env.example
+*.log
+
+# Local credentials and data
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite*
+*.db
+*.db-*
+.npmrc
+.vercel/
+.aws/
+.secrets/
+coverage/
