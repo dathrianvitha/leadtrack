@@ -308,3 +308,11 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      console.warn("LeadTrack service worker registration failed.");
+    });
+  });
+}

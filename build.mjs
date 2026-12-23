@@ -1,4 +1,4 @@
-import { copyFile } from "node:fs/promises";
+import { copyFile, cp } from "node:fs/promises";
 import { build } from "esbuild-wasm";
 await build({
   entryPoints: ["src/main.tsx"],
@@ -8,3 +8,4 @@ await build({
   jsx: "automatic",
 });
 await copyFile("index.html", "dist/index.html");
+await cp("public", "dist", { recursive: true });

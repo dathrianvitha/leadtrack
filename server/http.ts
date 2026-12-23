@@ -18,10 +18,23 @@ export function app(db: ReturnType<typeof open>) {
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
     const path = req.url;
+    const assets = new Map([
+      ["/manifest.webmanifest", "application/manifest+json"],
+      ["/sw.js", "text/javascript"],
+      ["/icon-192.png", "image/png"],
+      ["/icon-512.png", "image/png"],
+      ["/maskable-512.png", "image/png"],
+    ]);
     const leadRoute = path?.match(/^\/api\/leads(?:\/(\d+))?$/);
     const leadId = leadRoute?.[1] ? Number(leadRoute[1]) : null;
     try {
       if (!/^127\.0\.0\.1:\d+$/.test(req.headers.host || "")) return send(403);
+      const mime = path && assets.get(path);
+      if (mime && req.method === "GET") {
+        res.setHeader("Content-Type", mime);
+        res.end(readFileSync("dist" + path));
+        return;
+      }
       if (
         req.method === "GET" &&
         (path === "/" || path === "/main.js" || path === "/main.css")
