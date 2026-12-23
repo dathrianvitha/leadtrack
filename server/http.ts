@@ -1,3 +1,5 @@
+import { dashboard, setTarget } from "./dashboard.ts";
+import { leads } from "./leads.ts";
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -16,6 +18,8 @@ export function app(db: ReturnType<typeof open>) {
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
     const path = req.url;
+    const leadRoute = path?.match(/^\/api\/leads(?:\/(\d+))?$/);
+    const leadId = leadRoute?.[1] ? Number(leadRoute[1]) : null;
     try {
       if (!/^127\.0\.0\.1:\d+$/.test(req.headers.host || "")) return send(403);
       if (
@@ -44,6 +48,9 @@ export function app(db: ReturnType<typeof open>) {
         .get(token, Date.now());
       if (req.method === "GET") {
         if (!me) return send(401);
+        if (path?.startsWith("/api/dashboard/"))
+          return dashboard(db, me, path.slice("/api/dashboard/".length), send);
+        if (leadRoute) return leads(db, me, leadId, send);
         if (path === "/admin" && me.role === "agent") return send(403);
         if (path !== "/api/home" && path !== "/admin") return send(404);
         const columns = "select id,name,email,manager,role from users ";
@@ -73,7 +80,7 @@ export function app(db: ReturnType<typeof open>) {
       req.setEncoding("utf8");
       for await (const part of req) {
         raw += part;
-        if (raw.length > 4096) return send(413);
+        if (raw.length > 16384) return send(413);
       }
       const b = JSON.parse(raw);
       if (path === "/api/logout") {
@@ -111,7 +118,9 @@ export function app(db: ReturnType<typeof open>) {
         );
         return send(200);
       }
+      if (leadRoute && me) return leads(db, me, leadId, send, b);
       if (!me || me.role === "agent") return send(403);
+      if (path === "/api/targets") return setTarget(db, me, b, send);
       if (path === "/api/users") {
         if (b.role !== "agent" && !(me.role === "owner" && b.role === "do"))
           return send(403);

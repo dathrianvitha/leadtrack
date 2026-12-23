@@ -14,15 +14,16 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 ### P2 — Leads, visits and history · M2, M1
 
-- [ ] Seed the default journey. Build scoped list, create, detail and update flows with validation and team uniqueness.
-- [ ] Add notes, visits, next follow-up, stage changes, issuance and reversal in audited transactions.
+- [x] Seed the default journey. Build scoped list, create, detail and update flows with validation and team uniqueness.
+- [x] Add notes, visits, next follow-up, stage changes, issuance and reversal in audited transactions.
 
 **Gate** — Pass TC07–TC08 and TC11–TC14. Check TC06 and TC10 on lead lists. Demonstrate a visit through issuance and reversal without losing history.
 
 ### P3 — Targets and live release · M3, M4
 
-- [ ] Deliver monthly target editing and scoped dashboards. Count visits now and extend meetings in P4.
-- [ ] Verify IST calculations and reversal behavior. Complete the [live release checklist](RELEASE.md).
+- [x] Deliver monthly target editing and scoped dashboards. Count visits now and extend meetings in P4.
+- [x] Verify IST calculations and reversal behavior.
+- [ ] Complete the [live release checklist](RELEASE.md).
 
 **Gate** — Pass all Must-have cases including TC06, TC10, TC19–TC20 and TC23. Record a working live URL and role smoke results. A local build alone leaves this gate open.
 

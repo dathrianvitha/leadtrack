@@ -9,16 +9,16 @@ import { open, createUser } from "../server/db.ts";
 test("Role homes, generic login error and sign out", async (t) => {
   const db = open(true),
     password = randomUUID();
-  const owner = createUser(
+  createUser(db, "Owner", "owner@example.test", password, "owner", null);
+  const officer = createUser(
     db,
-    "Owner",
-    "owner@example.test",
+    "Officer",
+    "do@example.test",
     password,
-    "owner",
+    "do",
     null,
   );
-  createUser(db, "Officer", "do@example.test", password, "do", null);
-  createUser(db, "Agent", "agent@example.test", password, "agent", owner);
+  createUser(db, "Agent", "agent@example.test", password, "agent", officer);
   const server = app(db).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", () => resolve(true)));
   t.after(() => {
@@ -65,7 +65,59 @@ test("Role homes, generic login error and sign out", async (t) => {
     doc.querySelector("button")!.click();
     await wait(title);
     if (role === "bad") continue;
-    if (role === "agent") assert.equal(doc.querySelector("form"), null);
+    if (role === "do") {
+      const clickText = (text: string) =>
+        Array.from(doc.querySelectorAll("button"))
+          .find((b) => b.textContent === text)!
+          .click();
+      clickText("Dashboard");
+      await wait("Agent breakdown");
+      assert.doesNotMatch(doc.body.textContent || "", /NaN|Infinity/);
+      doc.querySelector<HTMLButtonElement>(".leaditem")!.click();
+      await wait("Set targets");
+      clickText("Set targets");
+      await wait("Save targets");
+      for (const key of ["leads", "meetings", "policies", "premium"])
+        doc.querySelector<HTMLInputElement>("input[name=" + key + "]")!.value =
+          key === "policies" ? "4" : "0";
+      clickText("Save targets");
+      await wait("Edit targets");
+    }
+    if (role === "agent") {
+      await wait("+ Add lead");
+      const click = (text: string) =>
+        Array.from(doc.querySelectorAll("button"))
+          .find((b) => b.textContent === text)!
+          .click();
+      click("+ Add lead");
+      await wait("Save lead");
+      const input = (key: string) =>
+        doc.querySelector<HTMLInputElement>("input[name=" + key + "]")!;
+      input("name").value = "Demo customer";
+      input("mobile").value = "9000000002";
+      input("visit").click();
+      click("Save lead");
+      await wait("Visit logged");
+      const stage = doc.querySelector(
+        "select[name=stage]",
+      ) as HTMLSelectElement;
+      stage.value = "Policy Issued";
+      stage.dispatchEvent(new w.Event("change", { bubbles: true }));
+      await wait("Actual annual premium");
+      input("actual").value = "123.45";
+      click("Save changes");
+      await wait("New → Policy Issued");
+      click("← All leads");
+      await wait("+ Add lead");
+      assert.ok(doc.body.textContent?.includes("Demo customer"));
+      click("Dashboard");
+      await wait("25%");
+      await wait("₹123.45");
+      assert.doesNotMatch(
+        doc.body.textContent || "",
+        /NaN|Infinity|Edit targets/,
+      );
+    }
     doc
       .querySelector("header button")!
       .dispatchEvent(new w.MouseEvent("click", { bubbles: true }));

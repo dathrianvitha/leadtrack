@@ -1,3 +1,5 @@
+import { Dashboard } from "./Dashboard";
+import { Leads } from "./Leads";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./main.css";
@@ -156,12 +158,21 @@ function App() {
         <p>
           {me.name} · {me.email}
         </p>
-        {owner && (
+        {
           <nav>
-            {["Team", "Products", "Sources"].map((t) => (
+            {(owner
+              ? ["Team", "Dashboard", "Leads", "Products", "Sources"]
+              : me.role === "agent"
+                ? ["Leads", "Dashboard"]
+                : ["Team", "Dashboard", "Leads"]
+            ).map((t) => (
               <button
                 key={t}
-                className={tab === t ? "" : "light"}
+                className={
+                  (me.role === "agent" && tab === "Team" ? "Leads" : tab) === t
+                    ? ""
+                    : "light"
+                }
                 onClick={() => {
                   setTab(t);
                   setNotice("");
@@ -171,12 +182,16 @@ function App() {
               </button>
             ))}
           </nav>
-        )}
+        }
         {message}
-        {me.role === "agent" ? (
-          <section>
-            <h2>Account active</h2>You’re signed in as an agent.
-          </section>
+        {tab === "Dashboard" ? (
+          <Dashboard key={me.id} agent={me.role === "agent"} />
+        ) : me.role === "agent" || tab === "Leads" ? (
+          <Leads
+            key={me.id}
+            role={me.role}
+            agents={users.filter((u) => u.role === "agent")}
+          />
         ) : tab === "Team" ? (
           <div className="grid">
             <section>
