@@ -1,4 +1,4 @@
-import { report } from "../server/reports.ts";
+import { report } from "../server/reports.js";
 import { createClient } from "@supabase/supabase-js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
