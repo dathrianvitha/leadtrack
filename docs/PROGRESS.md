@@ -87,3 +87,12 @@ Use Not started, In progress, Blocked or Verified. Mark Verified only after the 
 
 - Typecheck, lint, build and all 9 automated tests passed. GitHub main matched local base 6331bf4. The LeadTrack Supabase browser window was visible but dashboard inspection failed twice with an expired session. Backup and hosted schema remain unverified.
 - Prepare the release locally. Confirm the backup and migrations 001–002 before applying 003, pushing main and checking the deployed roles and mobile layout. No hosted changes made.
+
+## P4 CSV recovery rehearsal
+
+- User screenshots confirmed users and API presence, no meetings table or active column. Parsed the CSV snapshot locally and restored all six application tables to disposable PGlite using migrations 001–002 and simulated Auth identities. Migration 003 passed with unchanged counts of 11 users, 11 catalog entries, 8 stages, 120 leads, 786 events and 13 targets.
+- This checks application rows only. Auth credentials, production privileges, sequence state and live trigger configuration were not restored. Check hosted provisioning triggers and API signature before applying 003. No hosted changes or push.
+
+## P4 hosted migration handoff
+
+- User supplied SQL results confirming the API signature and both active provisioning triggers, then reported SQL success via screenshot after the migration instructions. Do not repeat migration 003. Verify deployed assets, authenticated workflow and mobile behavior before closing P4.
