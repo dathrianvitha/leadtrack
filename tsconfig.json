@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server", "tests", "api"]
+  "include": ["frontend/src", "backend", "tests", "api"]
 }

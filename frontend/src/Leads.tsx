@@ -1,3 +1,4 @@
+import { Icon } from "./Art";
 import { useState, useEffect, type FormEvent } from "react";
 type Lead = {
   id: number;
@@ -130,23 +131,71 @@ export function Leads({
               : "No leads yet."}
           </p>
         )}
-        {list.rows.map((l) => (
-          <button
-            className="leaditem"
-            key={l.id}
-            disabled={busy}
-            onClick={() => load(l.id)}
-          >
-            <span>
-              <b>{l.name}</b>
-              <p>
-                {l.mobile} · {l.assigned}
-              </p>
-              {l.followup && <small>Follow-up · {l.followup}</small>}
-            </span>
-            <em>{l.stage} ›</em>
-          </button>
-        ))}
+        <div className="leadCards">
+          {list.rows.map((l) => (
+            <article key={l.id} className="prospect">
+              <div className="customer">
+                <span className="initials" aria-hidden="true">
+                  {l.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join("")
+                    .toUpperCase()}
+                </span>
+                <div>
+                  <b>{l.name}</b>
+                  <p>{l.area || l.mobile}</p>
+                </div>
+                <em className="stageTag" data-status={l.stage}>
+                  {l.stage}
+                </em>
+              </div>
+              <dl>
+                <div>
+                  <dt>Agent</dt>
+                  <dd>{l.assigned}</dd>
+                </div>
+                <div>
+                  <dt>{l.actual == null ? "Expected" : "Issued"} premium</dt>
+                  <dd>
+                    {(l.actual ?? l.expected) == null
+                      ? "—"
+                      : "₹" +
+                        ((l.actual ?? l.expected ?? 0) / 100).toLocaleString(
+                          "en-IN",
+                          { maximumFractionDigits: 2 },
+                        )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Follow-up</dt>
+                  <dd>
+                    {l.followup
+                      ? new Date(l.followup + "T00:00:00").toLocaleDateString(
+                          "en-IN",
+                          { day: "numeric", month: "short", year: "numeric" },
+                        )
+                      : "Not set"}
+                  </dd>
+                </div>
+              </dl>
+              <div className="cardActions">
+                <a
+                  href={"tel:" + l.mobile}
+                  aria-label={"Call " + l.name + " " + l.mobile}
+                >
+                  <Icon name="phone" />
+                  {l.mobile}
+                </a>
+                <button disabled={busy} onClick={() => load(l.id)}>
+                  View details <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
     );
   return (

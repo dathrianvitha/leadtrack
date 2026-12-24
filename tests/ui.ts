@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { app } from "../server/http.ts";
-import { open, createUser } from "../server/db.ts";
+import { app } from "../backend/server/http.ts";
+import { open, createUser } from "../backend/server/db.ts";
 
 test("Role homes, generic login error and sign out", async (t) => {
   const db = open(true),
@@ -19,6 +19,15 @@ test("Role homes, generic login error and sign out", async (t) => {
     null,
   );
   createUser(db, "Agent", "agent@example.test", password, "agent", officer);
+  const former = createUser(
+    db,
+    "Former",
+    "former@example.test",
+    password,
+    "agent",
+    1,
+  );
+  db.prepare("update users set active=0 where id=?").run(former);
   const server = app(db).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", () => resolve(true)));
   t.after(() => {
@@ -28,7 +37,7 @@ test("Role homes, generic login error and sign out", async (t) => {
   const address = server.address();
   if (!address || typeof address === "string") throw Error();
   const url = "http://127.0.0.1:" + address.port;
-  const { window: w } = new JSDOM(readFileSync("index.html", "utf8"), {
+  const { window: w } = new JSDOM(readFileSync("dist/index.html", "utf8"), {
     url,
     runScripts: "outside-only",
   });
@@ -66,7 +75,64 @@ test("Role homes, generic login error and sign out", async (t) => {
     doc.querySelector("button")!.click();
     await wait(title);
     if (role === "bad") continue;
+    assert.match(
+      doc.querySelector("h1")!.textContent!,
+      /^Good (morning|afternoon|evening), /,
+    );
+    assert.equal(!!doc.querySelector(".moreNav"), role === "owner");
+    assert.equal(
+      doc.querySelector("nav > [aria-current]")?.textContent,
+      role === "agent" ? "Leads" : "Team",
+    );
+    if (role === "owner") {
+      const more = doc.querySelector<HTMLDetailsElement>(".catalogLinks")!;
+      assert.equal(more.open, false);
+      more.querySelector("summary")!.click();
+      assert.equal(more.open, true);
+      const links = more.querySelectorAll("button");
+      assert.deepEqual(
+        Array.from(links, (b) => b.textContent),
+        ["Products", "Sources"],
+      );
+      for (const link of links) {
+        link.click();
+        for (
+          let i = 0;
+          i < 50 &&
+          doc.querySelector("main h2")?.textContent !== link.textContent;
+          i++
+        )
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        assert.equal(
+          doc.querySelector("main h2")?.textContent,
+          link.textContent,
+        );
+      }
+      doc.querySelector<HTMLButtonElement>("nav > button")!.click();
+      await wait("Team overview");
+      const tiles = () => doc.querySelectorAll<HTMLButtonElement>(".teamTile");
+      assert.equal(tiles().length, 2);
+      assert.equal(tiles()[0].querySelector("strong")?.textContent, "1");
+      assert.equal(tiles()[1].querySelector("strong")?.textContent, "2");
+      assert.match(tiles()[1].textContent || "", /1 Active1 Inactive/);
+      const input = doc.querySelector<HTMLInputElement>("input[name=name]")!;
+      input.value = "Draft";
+      tiles()[0].click();
+      await wait("Assigned agents: 1");
+      assert.equal(doc.querySelectorAll(".member").length, 1);
+      doc.querySelector<HTMLButtonElement>(".teamBack")!.click();
+      await wait("View Agents");
+      tiles()[1].click();
+      await wait("Reports to: Master Admin");
+      assert.equal(doc.querySelectorAll(".member").length, 2);
+      assert.ok(doc.body.textContent?.includes("Reports to: Officer"));
+      assert.equal(
+        doc.querySelector<HTMLInputElement>("input[name=name]")!.value,
+        "Draft",
+      );
+    }
     if (role === "do") {
+      assert.equal(doc.querySelector(".teamTile"), null);
       const clickText = (text: string) =>
         Array.from(doc.querySelectorAll("button"))
           .find((b) => b.textContent === text)!
@@ -119,6 +185,16 @@ test("Role homes, generic login error and sign out", async (t) => {
       click("← All leads");
       await wait("+ Add lead");
       assert.ok(doc.body.textContent?.includes("Demo customer"));
+      assert.equal(
+        doc.querySelector(".prospect a")?.getAttribute("href"),
+        "tel:9000000002",
+      );
+      assert.equal(
+        doc.querySelector(".stageTag")?.textContent,
+        "Policy Issued",
+      );
+      doc.querySelector<HTMLButtonElement>(".cardActions button")!.click();
+      await wait("Save changes");
       click("Dashboard");
       await wait("25%");
       await wait("₹123.45");

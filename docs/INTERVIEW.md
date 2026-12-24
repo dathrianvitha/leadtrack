@@ -12,7 +12,7 @@ Draw this flow from memory. React → API → authenticated user → permission 
 
 **How are authentication and authorization different?** Loginతో ఎవరో తెలుస్తుంది. Authorizationతో ఏ data చూడొచ్చో నిర్ణయిస్తాం. “Even with a valid session, DO B cannot open DO A’s leads. The server derives team scope from the signed-in profile.”
 
-**Follow-up** — Browserలో role మార్చితే? The server uses its own session or verified identity. Show the session lookup in server/http.ts and the auth.uid() lookup in the SQL function.
+**Follow-up** — Browserలో role మార్చితే? The server uses its own session or verified identity. Show the session lookup in backend/server/http.ts and the auth.uid() lookup in the SQL function.
 
 ## P2 · Leads and history
 
@@ -24,7 +24,7 @@ Draw this flow from memory. React → API → authenticated user → permission 
 
 **How do you avoid incorrect monthly totals?** “The report includes the start of the IST month and excludes the start of the next month. Premium is stored in paise. Reversing an issued policy removes its current issuance credit.” Jan 31 18:30 UTC అంటే Feb 1 midnight IST. Februaryలో మాత్రమే count అవుతుంది.
 
-**Where are secrets stored?** Hosting environmentలో privileged credentials ఉంటాయి. Browser bundleలో ఉండవు. Explain how api/handler.ts checks the caller before privileged account creation.
+**Where are secrets stored?** Hosting environmentలో privileged credentials ఉంటాయి. Browser bundleలో ఉండవు. Explain how backend/api/handler.ts checks the caller before privileged account creation.
 
 ## P4 · Meetings and departures · local implementation
 
@@ -52,7 +52,7 @@ Draw this flow from memory. React → API → authenticated user → permission 
 
 **What did testing teach you?** A rejected duplicate insert can consume a PostgreSQL sequence number. A test assumed the next ID would be consecutive. Selecting the fixture by its agent fixed that assumption.
 
-**Code walkthrough** — src/Workflow.tsx → server/http.ts → server/workflow.ts → server/dashboard.ts. For hosted behavior follow api/handler.ts → supabase/migrations/003_workflow.sql. Show TC04–05 and TC17–18 in tests/app.ts, PostgreSQL checks in tests/cloud.ts and the UI flow in tests/ui.ts.
+**Code walkthrough** — frontend/src/Workflow.tsx → backend/server/http.ts → backend/server/workflow.ts → backend/server/dashboard.ts. For hosted behavior follow backend/api/handler.ts → backend/supabase/migrations/003_workflow.sql. Show TC04–05 and TC17–18 in tests/app.ts, PostgreSQL checks in tests/cloud.ts and the UI flow in tests/ui.ts.
 
 ## P5 · Reporting · local implementation
 

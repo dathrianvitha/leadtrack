@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { app } from "../server/http.ts";
-import { open } from "../server/db.ts";
+import { app } from "../backend/server/http.ts";
+import { open } from "../backend/server/db.ts";
 import { runInNewContext } from "node:vm";
 test("Install manifest, full-screen launch and real PNG dimensions", async (t) => {
   const db = open(true);

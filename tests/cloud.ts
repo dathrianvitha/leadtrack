@@ -13,12 +13,12 @@ test("Hosted schema with simulated auth identities", async (t) => {
  create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb,banned_until timestamptz);
  create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
  `);
-  await db.exec(readFileSync("supabase/migrations/001_leadtrack.sql", "utf8"));
+  await db.exec(readFileSync("backend/supabase/migrations/001_leadtrack.sql", "utf8"));
   await db.exec(
-    readFileSync("supabase/migrations/002_profile_metadata.sql", "utf8"),
+    readFileSync("backend/supabase/migrations/002_profile_metadata.sql", "utf8"),
   );
-  await db.exec(readFileSync("supabase/migrations/003_workflow.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/004_reports.sql", "utf8"));
+  await db.exec(readFileSync("backend/supabase/migrations/003_workflow.sql", "utf8"));
+  await db.exec(readFileSync("backend/supabase/migrations/004_reports.sql", "utf8"));
   const ids = Array.from({ length: 5 }, () => randomUUID());
   await db.query(
     "insert into auth.users values($1,'owner@example.test','{}')",
@@ -124,7 +124,7 @@ test("Hosted schema with simulated auth identities", async (t) => {
   const rowsFor = async (i: number) => {
     await db.query("select set_config('test.uid',$1,false)", [ids[i]]);
     return (
-      await db.query<{ rows: import("../server/reports.ts").Entry[] }>(
+      await db.query<{ rows: import("../backend/server/reports.ts").Entry[] }>(
         "select public.leadtrack_report($1) as rows",
         [month],
       )

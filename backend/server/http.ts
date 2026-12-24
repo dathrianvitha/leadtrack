@@ -41,7 +41,7 @@ export function app(db: ReturnType<typeof open>) {
         req.method === "GET" &&
         (path === "/" || path === "/main.js" || path === "/main.css")
       ) {
-        const file = path === "/" ? "index.html" : "dist" + path;
+        const file = path === "/" ? "dist/index.html" : "dist" + path;
         res.setHeader(
           "Content-Type",
           path === "/"

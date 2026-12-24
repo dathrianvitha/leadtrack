@@ -4,6 +4,7 @@ import { Leads } from "./Leads";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./main.css";
+import { Icon, Landscape } from "./Art";
 
 const roles = {
   owner: "Master Admin",
@@ -29,6 +30,110 @@ const brand = (
   </strong>
 );
 
+function OwnerDirectory({
+  users,
+  load,
+}: {
+  users: User[];
+  load: () => Promise<void>;
+}) {
+  const [view, open] = useState<"do" | "agent" | null>(null);
+  const agents = users.filter((u) => u.role === "agent");
+  const officers = users.filter((u) => u.role === "do");
+  const members = view === "do" ? officers : agents;
+  if (!view)
+    return (
+      <section>
+        <h2>Team overview</h2>
+        <div className="teamTiles">
+          {(["do", "agent"] as const).map((role) => {
+            const people = role === "do" ? officers : agents;
+            const active = people.filter((u) => u.active).length;
+            const title = role === "do" ? "DOs" : "Agents";
+            return (
+              <button
+                className="teamTile"
+                key={role}
+                onClick={() => open(role)}
+              >
+                <span>
+                  <Icon name={role === "do" ? "policies" : "Team"} />
+                  Total {title}
+                </span>
+                <strong>{people.length}</strong>
+                <span className="teamStats">
+                  <span>{active} Active</span>
+                  <span>{people.length - active} Inactive</span>
+                </span>
+                <span>View {title} →</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  return (
+    <section>
+      <button className="light teamBack" onClick={() => open(null)}>
+        ← Back to Team
+      </button>
+      <h2>
+        {view === "do" ? "Development Officers" : "Agents"} · {members.length}
+      </h2>
+      {!members.length && (
+        <p>
+          {view === "do" ? "No development officers yet." : "No agents yet."}
+        </p>
+      )}
+      {members.map((u) => {
+        const manager = users.find((x) => x.id === u.manager);
+        return (
+          <article className="member" key={u.id}>
+            <span className="avatar" aria-hidden="true">
+              {u.name.trim().slice(0, 1).toUpperCase()}
+            </span>
+            <b>{u.name}</b>
+            <p>{u.email}</p>
+            <p>
+              {view === "do"
+                ? "Assigned agents: " +
+                  agents.filter((a) => a.manager === u.id).length
+                : "Reports to: " +
+                  (manager?.role === "owner"
+                    ? "Master Admin · " + manager.name
+                    : (manager?.name ?? "Unassigned"))}
+            </p>
+            <em className="memberStatus">{u.active ? "Active" : "Inactive"}</em>
+            <Management u={u} users={users} owner={true} load={load} />
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+function Greeting({ name }: { name: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const hour = now.getHours();
+  return (
+    <>
+      <h1>
+        Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"},{" "}
+        {name}
+      </h1>
+      <time dateTime={now.toISOString()}>
+        {now.toLocaleDateString("en-IN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        })}
+      </time>
+    </>
+  );
+}
 function App() {
   const [home, setHome] = useState<Home | null>();
   const [notice, setNotice] = useState("");
@@ -120,7 +225,7 @@ function App() {
         <section>
           {brand}
           <div>
-            <small>AGENT WORKSPACE</small>
+            <small>TEAM WORKSPACE</small>
             <h1>Welcome back</h1>
             <p>Sign in to your team workspace.</p>
           </div>
@@ -132,66 +237,89 @@ function App() {
           <footer>Need access? Contact your team administrator.</footer>
         </section>
         <aside aria-hidden="true">
-          <div className="orbit">
-            <span>↗</span>
-          </div>
+          <Landscape />
         </aside>
       </main>
     );
   const { me, users, catalog } = home;
   const owner = me.role === "owner";
+  const current = me.role === "agent" && tab === "Team" ? "Leads" : tab;
+  const primary =
+    me.role === "agent"
+      ? ["Leads", "Dashboard", "Meetings"]
+      : ["Team", "Dashboard", "Leads", "Meetings"];
+  function link(t: string) {
+    return (
+      <button
+        key={t}
+        aria-current={current === t ? "page" : undefined}
+        className={current === t ? "" : "light"}
+        onClick={(e) => {
+          e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+          setTab(t);
+          setNotice("");
+          document.documentElement.scrollTop = 0;
+        }}
+      >
+        <Icon name={t} />
+        {t}
+      </button>
+    );
+  }
   return (
     <>
       <header>
         {brand}
         <button
-          className="light"
+          className="light logout"
           disabled={busy}
           onClick={() => save("logout", {})}
         >
+          <Icon name="exit" />
           Sign out
         </button>
+        <nav aria-label="Workspace">
+          {primary.map(link)}
+          {owner && (
+            <>
+              <details className="catalogLinks">
+                <summary>
+                  <Icon name="More" />
+                  More
+                </summary>
+                {["Products", "Sources"].map(link)}
+              </details>
+              <button
+                className={
+                  "moreNav " +
+                  (["Products", "Sources"].includes(current) ? "" : "light")
+                }
+                popoverTarget="catalogMenu"
+              >
+                <Icon name="More" />
+                More
+              </button>
+              <div id="catalogMenu" popover="auto">
+                {["Products", "Sources"].map(link)}
+              </div>
+            </>
+          )}
+        </nav>
       </header>
       <main>
-        <small>{roles[me.role]}</small>
-        <h1>
-          {me.role === "agent"
-            ? "My account"
-            : owner
-              ? "Workspace overview"
-              : "My team"}
-        </h1>
-        <p>
-          {me.name} · {me.email}
-        </p>
-        {
-          <nav>
-            {(owner
-              ? ["Team", "Dashboard", "Leads", "Products", "Sources"]
-              : me.role === "agent"
-                ? ["Leads", "Dashboard"]
-                : ["Team", "Dashboard", "Leads"]
-            )
-              .concat("Meetings")
-              .map((t) => (
-                <button
-                  key={t}
-                  className={
-                    (me.role === "agent" && tab === "Team" ? "Leads" : tab) ===
-                    t
-                      ? ""
-                      : "light"
-                  }
-                  onClick={() => {
-                    setTab(t);
-                    setNotice("");
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-          </nav>
-        }
+        <div className="welcome">
+          <Landscape />
+          <small>
+            {roles[me.role]} ·{" "}
+            {me.role === "agent"
+              ? "My account"
+              : owner
+                ? "Workspace overview"
+                : "My team"}
+          </small>
+          <Greeting name={me.name} />
+          <p>{me.email}</p>
+        </div>
         {message}
         {tab === "Meetings" ? (
           <Meetings agent={me.role === "agent"} />
@@ -205,24 +333,31 @@ function App() {
           />
         ) : tab === "Team" ? (
           <div className="grid">
-            <section>
-              <h2>Directory · {users.length}</h2>
-              {!users.length && <p>Add your first agent to get started.</p>}
-              {users.map((u) => (
-                <article key={u.id}>
-                  <b>{u.name}</b>
-                  <p>{u.email}</p>
-                  <em>
-                    {roles[u.role]}{" "}
-                    {u.manager &&
-                      " · " +
-                        (users.find((x) => x.id === u.manager)?.name ||
-                          me.name)}
-                  </em>
-                  <Management u={u} users={users} owner={owner} load={load} />
-                </article>
-              ))}
-            </section>
+            {owner ? (
+              <OwnerDirectory users={users} load={load} />
+            ) : (
+              <section>
+                <h2>Directory · {users.length}</h2>
+                {!users.length && <p>Add your first agent to get started.</p>}
+                {users.map((u) => (
+                  <article key={u.id} className="member">
+                    <span className="avatar" aria-hidden="true">
+                      {u.name.trim().slice(0, 1).toUpperCase()}
+                    </span>
+                    <b>{u.name}</b>
+                    <p>{u.email}</p>
+                    <em>
+                      {roles[u.role]}{" "}
+                      {u.manager &&
+                        " · " +
+                          (users.find((x) => x.id === u.manager)?.name ||
+                            me.name)}
+                    </em>
+                    <Management u={u} users={users} owner={owner} load={load} />
+                  </article>
+                ))}
+              </section>
+            )}
             <section>
               <h2>Add team member</h2>
               <form onSubmit={submit("users")}>

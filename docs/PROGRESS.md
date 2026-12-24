@@ -107,3 +107,23 @@ Use Not started, In progress, Blocked or Verified. Mark Verified only after the 
 ## Phase 5 release
 
 - User supplied a SQL success screenshot after the migration 004 instructions. Release typecheck, lint, build and all 11 tests passed. Verify Vercel assets, authenticated reports and mobile layout after push. Do not reapply 004 without checking its existence.
+- Deployed 090e372. Initial production home and reports returned 500. Changed the API import to the emitted ESM .js path, passed typecheck and pushed 6e14866. Retest showed 200 for root and matching local JS/CSS, 401 for anonymous GET home and POST reports. Still verify authenticated mobile dashboard, filtered details and downloads.
+
+## UI refresh · local preview
+
+- User confirmed mobile browser through P5 and Android installation. New features paused. Updated workspace artwork, login, navigation icons, metric cards, directory initials, status badges and mobile spacing. No backend or deployment changes.
+- Typecheck, lint, build and 11 tests passed. Local demo served refreshed CSS. Brave capture timed out. Edge rendered the dummy agent dashboard in a 360 px frame with all four cards and navigation visible. Next review the local design before publishing and check the installed app on a phone.
+
+## Master Admin Team split
+- Option A implemented locally. Owner-only DO and agent cards show total, active and inactive counts. Separate lists show assigned agent counts or reporting manager including direct agents. Existing creation form stays mounted. No backend or role changes.
+- Typecheck, lint, build and 11 tests passed including directory separation, inactive totals, direct agent, back navigation and draft retention. Inspected 360px Edge fixture. Next review local preview before release.
+
+## Navigation and lead cards · local
+- Added desktop sidebar, mobile bottom tabs with owner catalog under More, device-time greeting, stage badges and lead cards with phone links. Retained existing roles, forms and Team split. No deployment or schema changes.
+- Corrected initial JSX syntax error. Typecheck, lint, build and all 11 tests passed including card navigation. Inspected 360px agent and desktop owner fixtures in Edge, isolated sign-out styling from navigation. Next review local preview and physical mobile behavior before publishing.
+Owner desktop sidebar now groups Products and Sources in an expandable More menu. Mobile bottom navigation unchanged. Typecheck, lint, build and 11 tests passed including both submenu links. Local preview only.
+
+## Frontend and backend layout
+- Moved React, HTML, assets and build script under frontend/ and server, hosted API implementation and Supabase migrations under backend/. Root api/handler.ts forwards Vercel requests. Shared npm commands, tests and dist remain at root. The ignored root HTML copy serves older running demo processes only.
+- Updated imports, configs and current docs. Typecheck, lint, build and 11/11 tests passed. Compiled and imported the Vercel entry locally. No deployment or database changes. Check hosted routes on the next approved deployment.
+UI release preflight passed typecheck, lint, build and all 11 tests. Publishing the refreshed navigation, directories and lead cards with the updated folder layout. No database migration required.

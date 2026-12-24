@@ -227,7 +227,10 @@ export function Meetings({ agent }: { agent: boolean }) {
       {data?.rows.map((m) => (
         <article key={m.id}>
           <b>
-            {m.title} · {m.status}
+            {m.title}{" "}
+            <em className="badge" data-status={m.status}>
+              {m.status}
+            </em>
           </b>
           <p>
             {m.sender} → {m.receiver}

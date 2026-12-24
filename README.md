@@ -1,4 +1,11 @@
-# LeadTrack · local Phase 3
+# LeadTrack
+
+## Repository layout
+
+- frontend/ contains React, CSS, index.html, PWA assets and the build script.
+- backend/ contains the local SQLite server, Vercel handler implementation and Supabase migrations.
+- api/handler.ts forwards the existing Vercel route to backend/api/handler.ts.
+- Run npm commands from the project root. Tests, docs, package files and deployment config are shared. Generated assets go to dist/. Keep .env and .local/ private at the root.
 
 Use only fictional accounts and data. This local build supports sign-in, team management owner product/source settings and lead management. See [progress](docs/PROGRESS.md) for scope.
 
@@ -25,7 +32,7 @@ Set DEMO_PASSWORD and run `npm.cmd run seed`. Sign in with that password and any
 
 Set OWNER_EMAIL to a fictional email and OWNER_PASSWORD to a local password. Run `npm.cmd run owner`. Sign in as that owner, create two Development Officers in Team, then create agents using Reports to. A DO can add agents only to their own team. Use Products and Sources to manage catalog entries.
 
-Both commands apply migrations 001 through 003 on a new database and refuse to overwrite existing accounts. Keep credentials in a safe place and clear setup passwords from .env after initialization. The local database lives under .local and persists across restarts. There is no public registration or password reset.
+Both commands apply migrations 001 through 004 on a new database and refuse to overwrite existing accounts. Keep credentials in a safe place and clear setup passwords from .env after initialization. The local database lives under .local and persists across restarts. There is no public registration or password reset.
 
 ## Verification
 
@@ -52,13 +59,13 @@ The API uses GET and POST on /api/leads and /api/leads/{id}. Edits submit the fu
 
 Rebuild and restart the local server after upgrading. The database upgrades automatically. Use Dashboard in any role. As a DO or owner, choose a month and agent, then Set targets or Edit targets. Counts are nonnegative whole numbers. Enter premium in rupees with up to two decimal places. Agents can only read their own progress.
 
-The month follows IST. Each creation and visit counts once by its timestamp. Policies and actual premium use current issuance time. Reversing issuance removes the original credit. Reissuing credits the new month. Team percentages require all agents to have targets. A zero or missing denominator displays a dash. Meetings currently include logged visits only.
+The month follows IST. Each creation and visit counts once by its timestamp. Policies and actual premium use current issuance time. Reversing issuance removes the original credit. Reissuing credits the new month. Team percentages require all agents to have targets. A zero or missing denominator displays a dash. Meetings include visits and completed requests.
 
 The local server and SQLite file are for local use. Vercel uses the separate cloud entry point below. Do not upload the local database or reuse demo credentials.
 
 ## Vercel and Supabase
 
-1. Use an empty Supabase project. Disable public signups in Auth. Run [001](supabase/migrations/001_leadtrack.sql) once, then [002](supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
+1. Use an empty Supabase project. Disable public signups in Auth. Run [001](backend/supabase/migrations/001_leadtrack.sql) once, then [002](backend/supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. For the current release also apply [003](backend/supabase/migrations/003_workflow.sql) and [004](backend/supabase/migrations/004_reports.sql) in order, skipping previously applied migrations. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
 2. In Auth create one confirmed email/password user with a strong unique password. Verify the user ID. Replace the placeholder below with that UUID in SQL Editor. Expect one inserted row. Only one owner is allowed.
 
 ~~~sql

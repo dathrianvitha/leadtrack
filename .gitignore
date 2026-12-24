@@ -18,3 +18,6 @@ dist/
 .aws/
 .secrets/
 coverage/
+
+# Local compatibility copy for pre-restructure demo servers
+/index.html

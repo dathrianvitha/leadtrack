@@ -29,12 +29,12 @@ This is a checklist for future implementation. No runnable commands or live envi
 
 ## P4 release checklist
 
-- Local startup applies server/004.sql after version 3. No new environment variables.
-- For a hosted release, back up the database and confirm migrations 001 and 002 are present. Review supabase/migrations/003_workflow.sql including its two banned verification profile checks. Apply 003 once before deploying the matching Vercel build. Do not rerun earlier migrations or reset shared data.
+- Local startup applies backend/server/004.sql after version 3. No new environment variables.
+- For a hosted release, back up the database and confirm migrations 001 and 002 are present. Review backend/supabase/migrations/003_workflow.sql including its two banned verification profile checks. Apply 003 once before deploying the matching Vercel build. Do not rerun earlier migrations or reset shared data.
 - Use disposable accounts in an isolated environment. Check agent → DO and agent → owner inbox isolation, completion retry and dashboard totals. Test deactivation with an open session and new login, then check reassignment, collision rollback and old DO access. Check the same flows at 360 px. Avoid deactivating production accounts for verification.
 - The hosted active flag blocks application access through the RPC. Supabase identity deletion is unnecessary. Keep the active check in place if rolling back the frontend.
 
 ## P5 reporting
 
 - Local SQLite needs no schema change. Restart the backend with the matching build. Existing P4-only servers lack POST /api/reports.
-- After verifying 003 and recovery readiness, apply supabase/migrations/004_reports.sql once before deploying the matching app. This adds the authenticated leadtrack_report RPC. No additional keys. Verify TC21–22 with different teams, a disabled account and mobile CSV downloads. Compare stale rows by last activity and issued premium by sum.
+- After verifying 003 and recovery readiness, apply backend/supabase/migrations/004_reports.sql once before deploying the matching app. This adds the authenticated leadtrack_report RPC. No additional keys. Verify TC21–22 with different teams, a disabled account and mobile CSV downloads. Compare stale rows by last activity and issued premium by sum.

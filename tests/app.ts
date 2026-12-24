@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { app } from "../server/http.ts";
-import { open, createUser } from "../server/db.ts";
+import { app } from "../backend/server/http.ts";
+import { open, createUser } from "../backend/server/db.ts";
 
 test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
   const db = open(true);

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Icon } from "./Art";
 const metrics = [
   ["leads", "added", "Leads added"],
   ["meetings", "visits", "Meetings held"],
   ["policies", "issued", "Policies issued"],
   ["premium", "collected", "Annual premium"],
 ] as const;
-import type { Entry } from "../server/reports.ts";
+import type { Entry } from "../../backend/server/reports.ts";
 const empty = {
   supervisor: "",
   stage: "",
@@ -356,8 +357,19 @@ export function Dashboard({ agent }: { agent: boolean }) {
                   ? null
                   : Math.round((actual * 1000) / target) / 10;
               return (
-                <article key={key}>
-                  <span>{label}</span>
+                <article key={key} data-tone={key}>
+                  <span>
+                    <Icon
+                      name={
+                        key === "meetings"
+                          ? "Meetings"
+                          : key === "leads"
+                            ? "Leads"
+                            : key
+                      }
+                    />
+                    {label}
+                  </span>
                   <button
                     className="metricValue"
                     aria-label={"Show " + label}
