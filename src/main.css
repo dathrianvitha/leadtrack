@@ -312,3 +312,18 @@ input[type="checkbox"] {
     flex-wrap: wrap;
   }
 }
+
+summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+}
+article form {
+  margin-block: 12px;
+}
+article {
+  overflow-wrap: anywhere;
+}
+nav {
+  flex-wrap: wrap;
+}

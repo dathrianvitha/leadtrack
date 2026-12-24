@@ -23,7 +23,7 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 - [x] Deliver monthly target editing and scoped dashboards. Count visits now and extend meetings in P4.
 - [x] Verify IST calculations and reversal behavior.
-- [ ] Complete the [live release checklist](RELEASE.md).
+- [x] Complete the [live release checklist](RELEASE.md).
 
 **Gate** — Pass all Must-have cases including TC06, TC10, TC19–TC20 and TC23. Record a working live URL and role smoke results. A local build alone leaves this gate open.
 
@@ -31,8 +31,8 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 ### P4 — Meetings and departures · S1, S3
 
-- [ ] Implement recipient inbox, status, reasons, outcomes and completed meeting credit.
-- [ ] Block inactive sessions, retain leads, reassign ownership with history and guard DO departures.
+- [x] Implement recipient inbox, status, reasons, outcomes and completed meeting credit.
+- [x] Block inactive sessions, retain leads, reassign ownership with history and guard DO departures.
 
 **Gate** — Pass TC04–TC05 and TC17–TC18. Test DO transfer collisions, departure guard and meeting completion retries.
 

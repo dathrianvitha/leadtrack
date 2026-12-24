@@ -278,6 +278,103 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
       assert.equal((await report(agent, "2020-02"))[0].visits, 1);
     },
   );
-  await request("/api/logout", agent, {});
-  assert.equal((await request("/api/home", agent)).status, 401);
+
+  const peer = await login("A2"),
+    aid = target.agent,
+    pid = (await home(peer)).me.id,
+    doA = (await home(a)).me.id,
+    doB = (await home(b)).me.id;
+  const leadId = db.prepare("select id from leads where agent=?").get(aid)!.id;
+  const path = "/api/leads/" + leadId;
+  await t.test(
+    "TC17–18 private recipients, decisions and single credit",
+    async () => {
+      const inbox = async (c: string) =>
+        (await (await request("/api/meetings", c)).json()).rows;
+      const scheduled = Date.now() + 3600000;
+      const ask = (destination: number) =>
+        request("/api/meetings", agent, {
+          id: leadId,
+          destination,
+          action: "request",
+          scheduled,
+        });
+      assert.equal((await ask(doB)).status, 403);
+      assert.equal((await ask(doA)).status, 200);
+      assert.equal((await inbox(owner)).length, 0);
+      assert.equal((await inbox(peer)).length, 0);
+      const id = (await inbox(a))[0].id;
+      const act = (c: string, action: string, note = "") =>
+        request("/api/meetings", c, {
+          id,
+          action,
+          note,
+          scheduled: scheduled + 1000,
+        });
+      assert.equal((await act(owner, "accept")).status, 403);
+      assert.equal((await act(a, "reschedule")).status, 400);
+      assert.equal((await act(a, "reschedule", "Travel")).status, 200);
+      assert.equal((await inbox(agent))[0].reason, "Travel");
+      assert.equal((await act(a, "complete", "Early")).status, 409);
+      db.prepare("update meetings set scheduled=1 where id=?").run(id);
+      const before = (await report(agent))[0].visits;
+      assert.equal((await act(a, "complete")).status, 400);
+      assert.equal((await act(a, "complete", "Discussed")).status, 200);
+      assert.equal((await act(a, "complete", "Retry")).status, 409);
+      assert.equal((await report(agent))[0].visits, before + 1);
+      assert.equal((await inbox(agent))[0].outcome, "Discussed");
+      await ask((await home(owner)).me.id);
+      const [ownerRequest] = await inbox(owner);
+      assert.equal((await inbox(a)).length, 1);
+      const decline = (note: string) =>
+        request("/api/meetings", owner, {
+          action: "decline",
+          id: ownerRequest.id,
+          note,
+        });
+      assert.equal((await decline(" ")).status, 400);
+      assert.equal((await decline("Away")).status, 200);
+      assert.equal((await inbox(agent))[0].status, "Declined");
+      assert.equal((await inbox(agent))[0].reason, "Away");
+    },
+  );
+  await t.test(
+    "TC04–05 session revocation, preserved history and atomic team transfers",
+    async () => {
+      const team = (
+        c: string,
+        action: string,
+        id: number,
+        destination?: number,
+      ) => request("/api/team", c, { action, id, destination });
+      assert.equal((await team(owner, "deactivate", doA)).status, 409);
+      assert.equal((await team(b, "deactivate", aid)).status, 403);
+      assert.equal((await team(owner, "move", aid, doB)).status, 409);
+      assert.equal((await home(agent)).me.manager, doA);
+      const history = (await (await request(path, agent)).json()).history;
+      assert.equal((await team(a, "deactivate", aid)).status, 200);
+      assert.equal((await request("/api/home", agent)).status, 401);
+      assert.equal(
+        (await request("/api/login", "", profile("A1"))).status,
+        401,
+      );
+      assert.equal((await request(path, a)).status, 200);
+      assert.equal((await team(a, "reassign", aid, pid)).status, 200);
+      assert.deepEqual(
+        (await (await request(path, peer)).json()).history.slice(1),
+        history,
+      );
+      assert.equal((await report(peer))[0].added, 0);
+      assert.equal((await team(owner, "move", aid, doB)).status, 200);
+      assert.equal((await team(owner, "move", pid, doB)).status, 409);
+      db.prepare("update leads set mobile='9000000098' where id=?").run(leadId);
+      assert.equal((await team(owner, "move", pid, doB)).status, 200);
+      assert.equal((await request(path, a)).status, 404);
+      assert.equal((await request(path, b)).status, 200);
+      assert.equal((await team(owner, "deactivate", doA)).status, 200);
+      assert.equal((await request("/api/home", a)).status, 401);
+    },
+  );
+  await request("/api/logout", peer, {});
+  assert.equal((await request("/api/home", peer)).status, 401);
 });

@@ -1,15 +1,15 @@
 # Implementation handoff
 
-**Current state** — P3 dashboard verified locally. Live release pending. See [setup](../README.md).
+**Current state** — P1–P3 verified. P4 implemented locally, pending mobile and live verification. See [interview practice](INTERVIEW.md). See [setup](../README.md).
 
 | Phase | Priority | Status | Gate evidence |
 | --- | --- | --- | --- |
 | P1 Foundation | Must-have | Verified | TC01–03, TC09, directory isolation and setup checks passed |
 | P2 Leads | Must-have | Verified | TC07–08, TC11–14 and lead lists for TC06/10 passed |
-| P3 Targets and release | Must-have | Blocked | Local checks passed. Vercel + Supabase release pending. |
-| P4 Meetings and departures | Should-have | Not started | — |
+| P3 Targets and release | Must-have | Verified | Live owner, DO and agent role checks passed after migration 002. |
+| P4 Meetings and departures | Should-have | In progress | TC04–05 and TC17–18 passed locally. Mobile and hosted checks pending. |
 | P5 Reporting | Should-have | Not started | — |
-| P6 Installation | Should-have | Not started | — |
+| P6 Installation | Should-have | In progress | User confirmed Android install. Remaining rehearsal and cleanup checks pending. |
 | P7 Offline | Bonus | Not started | — |
 | P8 Stages | Bonus | Not started | — |
 | P9 Analytics and deployment | Bonus | Not started | — |
@@ -51,3 +51,39 @@ Use Not started, In progress, Blocked or Verified. Mark Verified only after the 
 
 - Found STATIC_BUILD_NO_OUT_DIR in the Vercel deployment of 21b0562. Configured dist and added index.html. Added a Vercel API using Supabase Auth and a private PostgreSQL schema with an authenticated RPC.
 - Local typecheck, lint and npm test passed, including disposable PostgreSQL with simulated Auth identities. Cloud secrets, live migration, owner provisioning and end-to-end hosted verification remain to be confirmed. See README for setup.
+
+## P3 verification on deployment ef44626
+
+- [Production site](https://leadtrack-neon.vercel.app/) displayed an authenticated owner workspace, 120 leads and six agents across two DOs and the owner. Monthly totals were 50/70 leads, 43/46 visits, 9/18 policies and INR 279,750/425,000 premium.
+- Supabase transaction using simulated role context verified 60 team leads and three dashboard agents for the selected DO, 20 leads and one dashboard row for the selected agent, cross-team and peer denial, target assignment and restricted writes. Issuing a temporary policy added exactly INR 123.45. Reversal restored both metrics. An empty period returned zero leads. Rollback confirmed 120 leads and zero temporary leads.
+- npm run typecheck, npm run lint and npm test passed including build and six test results. The local UI suite covers 1 of 4 policies at 25%.
+- Seeded staff profiles have no active login. Verify actual hosted DO and agent sessions separately before marking P3 complete. No credentials in this log.
+
+## P3 live verification completed
+
+- Owner created a test DO. Supabase attached role metadata after identity insertion, leaving its profile missing. Applied the 002 trigger on production and repaired only that test profile. A subsequent agent created by the DO appeared automatically.
+- Verified DO and agent sign-in and sign-out at https://leadtrack-neon.vercel.app/. Isolated DO saw one agent, zero leads. Agent saw no other leads or admin controls. DO saved four zero targets and agent saw the same values with dashes for percentages.
+- Both temporary identities are banned until 2126-01-01. Their directory profiles and a zero target remain. Exclude inactive profiles from reporting when implementing P4. Verified 120 leads, 786 events, one owner.
+- Local strict typecheck, lint, build and six automated checks passed including delayed metadata and repeat writes. Next task is P4 meetings and departures.
+
+## Android install fix requested ahead of P4
+
+- Deployed 6331bf4. Verified production HTML, manifest MIME, fullscreen start URL, three matching PNG files, service worker script and registration code. Local lint, typecheck and seven tests passed.
+- Physical Android installation still needs confirmation. No private API caching. Offline lead entry is still P7. P4 remains the next full phase.
+
+## P4 · Local implementation and interview practice · 2026-12-23
+
+- Added meeting requests, recipient decisions and outcome credit, inactive user enforcement, same-team reassignment, owner-controlled team moves, transfer history and DO departure guards. Added docs/INTERVIEW.md covering all nine phases. User confirmed the prior Android installation fix.
+- npm run typecheck, npm run lint and npm test passed including production build and 9/9 checks. SQLite HTTP tests covered TC04–05 and TC17–18, collision rollback, previous session denial, new login denial and duplicate completion. JSDOM exercised agent request and DO acceptance. PGlite simulated hosted identities, owner credit, rollback and revoked access. An initial fixture assumed consecutive PostgreSQL IDs after a failed insert. Corrected the fixture and reran the suite.
+- Provisional Q3/Q4 choices are in DECISIONS.md. No new packages, cloud changes or push. Next, exercise the three roles on a phone using disposable accounts, then verify migration 003 and the matching release in an authorized hosted environment. Stop before P5.
+
+## P4 · Recipient confirmation and departure verification
+
+- User confirmed separate DO and Master Admin meeting routing on the temporary localhost demo. Reran all nine Node tests against the existing build, typecheck and lint successfully. TC04–05 and TC17–18 covered session denial, reassignment with intact history, collision rollback, departure guard, decision reasons and completion retries.
+- An additional one-off JSDOM check on an in-memory database accepted a request, simulated the scheduled time passing, saved the outcome, deactivated the agent via Team and verified the replacement owned the lead. No changes to the running demo, app code or hosted data.
+- Still pending physical mobile flows and hosted migration 003 with matching release and role checks. Use disposable accounts for departure tests.
+
+## P4 release preflight
+
+- Typecheck, lint, build and all 9 automated tests passed. GitHub main matched local base 6331bf4. The LeadTrack Supabase browser window was visible but dashboard inspection failed twice with an expired session. Backup and hosted schema remain unverified.
+- Prepare the release locally. Confirm the backup and migrations 001–002 before applying 003, pushing main and checking the deployed roles and mobile layout. No hosted changes made.

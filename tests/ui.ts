@@ -56,6 +56,7 @@ test("Role homes, generic login error and sign out", async (t) => {
     ["owner", "Workspace overview"],
     ["do", "My team"],
     ["agent", "My account"],
+    ["do", "My team"],
   ]) {
     await wait("Welcome back");
     doc.querySelector<HTMLInputElement>("input[name=email]")!.value =
@@ -70,18 +71,26 @@ test("Role homes, generic login error and sign out", async (t) => {
         Array.from(doc.querySelectorAll("button"))
           .find((b) => b.textContent === text)!
           .click();
-      clickText("Dashboard");
-      await wait("Agent breakdown");
-      assert.doesNotMatch(doc.body.textContent || "", /NaN|Infinity/);
-      doc.querySelector<HTMLButtonElement>(".leaditem")!.click();
-      await wait("Set targets");
-      clickText("Set targets");
-      await wait("Save targets");
-      for (const key of ["leads", "meetings", "policies", "premium"])
-        doc.querySelector<HTMLInputElement>("input[name=" + key + "]")!.value =
-          key === "policies" ? "4" : "0";
-      clickText("Save targets");
-      await wait("Edit targets");
+      if (db.prepare("select id from meetings").get()) {
+        clickText("Meetings");
+        await wait("Accept");
+        clickText("Accept");
+        await wait("Accepted");
+      } else {
+        clickText("Dashboard");
+        await wait("Agent breakdown");
+        assert.doesNotMatch(doc.body.textContent || "", /NaN|Infinity/);
+        doc.querySelector<HTMLButtonElement>(".leaditem")!.click();
+        await wait("Set targets");
+        clickText("Set targets");
+        await wait("Save targets");
+        for (const key of ["leads", "meetings", "policies", "premium"])
+          doc.querySelector<HTMLInputElement>(
+            "input[name=" + key + "]",
+          )!.value = key === "policies" ? "4" : "0";
+        clickText("Save targets");
+        await wait("Edit targets");
+      }
     }
     if (role === "agent") {
       await wait("+ Add lead");
@@ -113,6 +122,13 @@ test("Role homes, generic login error and sign out", async (t) => {
       click("Dashboard");
       await wait("25%");
       await wait("₹123.45");
+      click("Meetings");
+      await wait("Request meeting");
+      doc.querySelector<HTMLSelectElement>("select[name=destination]")!.value =
+        String(officer);
+      input("scheduled").value = "2099-01-01T12:30";
+      click("Request meeting");
+      await wait("Pending");
       assert.doesNotMatch(
         doc.body.textContent || "",
         /NaN|Infinity|Edit targets/,

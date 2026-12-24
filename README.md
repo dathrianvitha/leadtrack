@@ -58,7 +58,7 @@ The local server and SQLite file are for local use. Vercel uses the separate clo
 
 ## Vercel and Supabase
 
-1. Use an empty Supabase project. Disable public signups in Auth. Run [the cloud migration](supabase/migrations/001_leadtrack.sql) once in SQL Editor. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
+1. Use an empty Supabase project. Disable public signups in Auth. Run [001](supabase/migrations/001_leadtrack.sql) once, then [002](supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
 2. In Auth create one confirmed email/password user with a strong unique password. Verify the user ID. Replace the placeholder below with that UUID in SQL Editor. Expect one inserted row. Only one owner is allowed.
 
 ~~~sql

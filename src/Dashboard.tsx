@@ -228,7 +228,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
             <p>No recorded activity for these metrics this month.</p>
           )}
           <footer>
-            Meetings count logged visits. Premium includes issued policies only.
+            Meetings include visits and completed requests. Premium includes issued policies only.
           </footer>
           {!agent && !person && (
             <>

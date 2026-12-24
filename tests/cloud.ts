@@ -10,10 +10,14 @@ test("Hosted schema with simulated auth identities", async (t) => {
  create role anon;
  create role authenticated;
  create schema auth;
- create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb);
+ create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb,banned_until timestamptz);
  create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
  `);
   await db.exec(readFileSync("supabase/migrations/001_leadtrack.sql", "utf8"));
+  await db.exec(
+    readFileSync("supabase/migrations/002_profile_metadata.sql", "utf8"),
+  );
+  await db.exec(readFileSync("supabase/migrations/003_workflow.sql", "utf8"));
   const ids = Array.from({ length: 5 }, () => randomUUID());
   await db.query(
     "insert into auth.users values($1,'owner@example.test','{}')",
@@ -25,14 +29,25 @@ test("Hosted schema with simulated auth identities", async (t) => {
   );
   for (const i of [1, 2, 3, 4]) {
     const role = i < 3 ? "do" : "agent";
+    const metadata = JSON.stringify({
+      leadtrack: { name: "Demo" + i, role, manager: i < 3 ? null : i - 1 },
+    });
+    const delayed = i === 1 || i === 3;
     await db.query("insert into auth.users values($1,$2,$3)", [
       ids[i],
       i + "@example.test",
-      JSON.stringify({
-        leadtrack: { name: "Demo" + i, role, manager: i < 3 ? null : i - 1 },
-      }),
+      delayed ? "{}" : metadata,
+    ]);
+    // Late metadata must provision exactly once. A repeated write must be harmless.
+    await db.query("update auth.users set raw_app_meta_data=$1 where id=$2", [
+      metadata,
+      ids[i],
     ]);
   }
+  assert.equal(
+    (await db.query("select id from leadtrack.users")).rows.length,
+    5,
+  );
   await db.exec("set role anon");
   await assert.rejects(db.query("select public.leadtrack_api('home')"));
   await db.exec("set role authenticated");
@@ -82,6 +97,29 @@ test("Hosted schema with simulated auth identities", async (t) => {
   assert.equal(row.collected, 10001);
   assert.equal(row.policies, 4);
   assert.equal(row.visits, 2);
+  const ask = {
+    action: "request",
+    id: 1,
+    destination: 1,
+    scheduled: Date.now() + 600000,
+  };
+  assert.equal((await rpc(4, "meetings", ask)).status, 403);
+  assert.deepEqual(await rpc(3, "meetings", ask), {});
+  assert.deepEqual((await rpc(1, "meetings")).rows, []);
+  const accept = { id: 1, action: "accept" };
+  assert.equal((await rpc(1, "meetings", accept)).status, 403);
+  assert.deepEqual(await rpc(0, "meetings", accept), {});
+  await db.exec(
+    "reset role;update leadtrack.meetings set scheduled=1;set role authenticated",
+  );
+  const complete = { id: 1, action: "complete", note: "Held" };
+  assert.deepEqual(await rpc(0, "meetings", complete), {});
+  assert.equal((await rpc(0, "meetings", complete)).status, 409);
+  assert.equal(
+    ((await rpc(3, "dashboard/" + month)) as unknown as (typeof row)[])[0]
+      .visits,
+    3,
+  );
   await rpc(3, "leads/1", { ...sample, stage: "Met", revision: 2 });
   assert.equal(
     (
@@ -92,6 +130,27 @@ test("Hosted schema with simulated auth identities", async (t) => {
     ).issued,
     0,
   );
+  const move = { id: 4, action: "move", destination: 3 };
+  const disable = { id: 4, action: "deactivate" };
+  assert.equal((await rpc(0, "team", { ...disable, id: 2 })).status, 409);
+  assert.equal((await rpc(1, "team", move)).status, 403);
+  await rpc(4, "leads", sample);
+  assert.equal((await rpc(0, "team", move)).status, 409);
+  assert.equal((await rpc(2, "leads/1")).status, 404);
+  await db.exec(
+    "reset role;update leadtrack.leads set mobile='9000000099' where agent=5;set role authenticated",
+  );
+  assert.deepEqual(await rpc(0, "team", move), {});
+  assert.equal((await rpc(1, "leads/1")).status, 404);
+  assert.deepEqual(await rpc(2, "team", disable), {});
+  assert.equal((await rpc(3, "home")).status, 403);
+  assert.equal((await rpc(3, "leads/1")).status, 403);
+  assert.deepEqual(
+    await rpc(2, "team", { id: 4, action: "reassign", destination: 5 }),
+    {},
+  );
+  assert.ok((await rpc(4, "leads/1")).history);
+  assert.deepEqual(await rpc(0, "team", { ...disable, id: 2 }), {});
 });
 test("Vercel output includes the HTML and its assets", () => {
   const html = readFileSync("dist/index.html", "utf8");

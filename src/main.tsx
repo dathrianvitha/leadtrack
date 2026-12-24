@@ -1,3 +1,4 @@
+import { Management, Meetings } from "./Workflow";
 import { Dashboard } from "./Dashboard";
 import { Leads } from "./Leads";
 import { useState, useEffect, type FormEvent } from "react";
@@ -9,7 +10,8 @@ const roles = {
   do: "Development Officer",
   agent: "Agent",
 };
-type User = {
+export type User = {
+  active: boolean | number;
   id: number;
   name: string;
   email: string;
@@ -169,32 +171,37 @@ function App() {
               : me.role === "agent"
                 ? ["Leads", "Dashboard"]
                 : ["Team", "Dashboard", "Leads"]
-            ).map((t) => (
-              <button
-                key={t}
-                className={
-                  (me.role === "agent" && tab === "Team" ? "Leads" : tab) === t
-                    ? ""
-                    : "light"
-                }
-                onClick={() => {
-                  setTab(t);
-                  setNotice("");
-                }}
-              >
-                {t}
-              </button>
-            ))}
+            )
+              .concat("Meetings")
+              .map((t) => (
+                <button
+                  key={t}
+                  className={
+                    (me.role === "agent" && tab === "Team" ? "Leads" : tab) ===
+                    t
+                      ? ""
+                      : "light"
+                  }
+                  onClick={() => {
+                    setTab(t);
+                    setNotice("");
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
           </nav>
         }
         {message}
-        {tab === "Dashboard" ? (
+        {tab === "Meetings" ? (
+          <Meetings agent={me.role === "agent"} />
+        ) : tab === "Dashboard" ? (
           <Dashboard key={me.id} agent={me.role === "agent"} />
         ) : me.role === "agent" || tab === "Leads" ? (
           <Leads
             key={me.id}
             role={me.role}
-            agents={users.filter((u) => u.role === "agent")}
+            agents={users.filter((u) => u.active && u.role === "agent")}
           />
         ) : tab === "Team" ? (
           <div className="grid">
@@ -212,6 +219,7 @@ function App() {
                         (users.find((x) => x.id === u.manager)?.name ||
                           me.name)}
                   </em>
+                  <Management u={u} users={users} owner={owner} load={load} />
                 </article>
               ))}
             </section>
@@ -234,7 +242,7 @@ function App() {
                     Reports to
                     <select name="manager">
                       {users
-                        .filter((u) => u.role !== "agent")
+                        .filter((u) => u.active && u.role !== "agent")
                         .map((u) => (
                           <option key={u.id} value={u.id}>
                             {u.name} · {u.email}

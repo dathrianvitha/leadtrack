@@ -8,7 +8,7 @@ const options = {
     detectSessionInUrl: false,
   },
 };
-type Profile = { role: string; id: number };
+type Profile = { active: boolean; role: string; id: number };
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse,
@@ -77,6 +77,7 @@ export default async function handler(
       const { data: home, error: problem } = await client.rpc("leadtrack_api", {
         route: "home",
       });
+      if (home?.status === 403) return send(403);
       if (problem || !home?.me) return send(503);
       cookie(data.session.access_token, data.session.expires_in);
       return send(200);
@@ -101,7 +102,9 @@ export default async function handler(
         manager !== me.id &&
         !(
           me.role === "owner" &&
-          data.users.some((u: Profile) => u.role === "do" && u.id === manager)
+          data.users.some(
+            (u: Profile) => u.active && u.role === "do" && u.id === manager,
+          )
         )
       )
         return send(403);
@@ -127,8 +130,8 @@ export default async function handler(
       !route ||
       !(
         post
-          ? /^(targets|catalog|leads(\/\d+)?)$/
-          : /^(home|dashboard\/\d{4}-\d{2}|leads(\/\d+)?)$/
+          ? /^(meetings|team|targets|catalog|leads(\/\d+)?)$/
+          : /^(meetings|home|dashboard\/\d{4}-\d{2}|leads(\/\d+)?)$/
       ).test(route)
     )
       return send(404);

@@ -19,13 +19,13 @@ export function dashboard(
       `
  SELECT u.id,u.name,u.email, supervisor.name AS manager,
  t.leads, t.meetings, t.policies, t.premium,
- (SELECT count(*) FROM leads WHERE agent=u.id AND created>=:start AND created<:end) AS added,
- (SELECT count(*) FROM events WHERE agent=u.id AND kind='Visit' AND time>=:start AND time<:end) AS visits,
- (SELECT count(*) FROM leads WHERE agent=u.id AND issued>=:start AND issued<:end) AS issued,
- (SELECT coalesce(sum(actual),0) FROM leads WHERE agent=u.id AND issued>=:start AND issued<:end) AS collected
+ (SELECT count(*) FROM leads WHERE coalesce((SELECT e.agent FROM events e WHERE e.lead=leads.id AND e.kind='Reassigned' ORDER BY e.id LIMIT 1),agent)=u.id AND created>=:start AND created<:end) AS added,
+ (SELECT count(*) FROM events WHERE agent=u.id AND kind='Visit' AND time>=:start AND time<:end) + (SELECT count(*) FROM meetings WHERE requester=u.id AND completed>=:start AND completed<:end) AS visits,
+ (SELECT count(*) FROM leads WHERE coalesce((SELECT e.agent FROM events e WHERE e.lead=leads.id AND e.destination='Policy Issued' ORDER BY e.id DESC LIMIT 1),agent)=u.id AND issued>=:start AND issued<:end) AS issued,
+ (SELECT coalesce(sum(actual),0) FROM leads WHERE coalesce((SELECT e.agent FROM events e WHERE e.lead=leads.id AND e.destination='Policy Issued' ORDER BY e.id DESC LIMIT 1),agent)=u.id AND issued>=:start AND issued<:end) AS collected
  FROM users u JOIN users supervisor ON supervisor.id=u.manager
  LEFT JOIN targets t ON t.agent=u.id AND t.month=:month
- WHERE u.role='agent' AND (:role='owner' OR (:role='do' AND u.manager=:id) OR (:role='agent' AND u.id=:id))
+ WHERE u.active AND u.role='agent' AND (:role='owner' OR (:role='do' AND u.manager=:id) OR (:role='agent' AND u.id=:id))
  ORDER BY supervisor.name,u.name,u.id
  `,
     )
@@ -44,7 +44,7 @@ export function setTarget(
     typeof b.agent !== "number" ||
     !db
       .prepare(
-        "SELECT id FROM users WHERE id=? AND role='agent' AND (?='owner' OR manager=?)",
+        "SELECT id FROM users WHERE active AND id=? AND role='agent' AND (?='owner' OR manager=?)",
       )
       .get(b.agent, me.role, me.id)
   )

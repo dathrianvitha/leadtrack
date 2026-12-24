@@ -26,3 +26,10 @@ This is a checklist for future implementation. No runnable commands or live envi
 
 - [ ] Test an upgrade with pending offline records before rollout. Keep old queue formats readable during migration.
 - [ ] Document what the one-click deploy button provisions and any remaining setup. Verify it works without embedding credentials.
+
+## P4 release checklist
+
+- Local startup applies server/004.sql after version 3. No new environment variables.
+- For a hosted release, back up the database and confirm migrations 001 and 002 are present. Review supabase/migrations/003_workflow.sql including its two banned verification profile checks. Apply 003 once before deploying the matching Vercel build. Do not rerun earlier migrations or reset shared data.
+- Use disposable accounts in an isolated environment. Check agent → DO and agent → owner inbox isolation, completion retry and dashboard totals. Test deactivation with an open session and new login, then check reassignment, collision rollback and old DO access. Check the same flows at 360 px. Avoid deactivating production accounts for verification.
+- The hosted active flag blocks application access through the RPC. Supabase identity deletion is unnecessary. Keep the active check in place if rolling back the frontend.

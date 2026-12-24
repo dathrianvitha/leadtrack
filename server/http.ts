@@ -1,3 +1,4 @@
+import { workflow } from "./workflow.ts";
 import { dashboard, setTarget } from "./dashboard.ts";
 import { leads } from "./leads.ts";
 import { createServer } from "node:http";
@@ -56,17 +57,18 @@ export function app(db: ReturnType<typeof open>) {
         "";
       const me = db
         .prepare(
-          "select id,name,email,role,manager from users join sessions on uid=id where token=? and expires>?",
+          "select id,name,email,role,manager from users join sessions on uid=id where active and token=? and expires>?",
         )
         .get(token, Date.now());
       if (req.method === "GET") {
         if (!me) return send(401);
         if (path?.startsWith("/api/dashboard/"))
           return dashboard(db, me, path.slice("/api/dashboard/".length), send);
+        if (path === "/api/meetings") return workflow(db, me, false, send);
         if (leadRoute) return leads(db, me, leadId, send);
         if (path === "/admin" && me.role === "agent") return send(403);
         if (path !== "/api/home" && path !== "/admin") return send(404);
-        const columns = "select id,name,email,manager,role from users ";
+        const columns = "select id,name,email,manager,role,active from users ";
         const users =
           me.role === "owner"
             ? db.prepare(columns + "order by name").all()
@@ -106,7 +108,7 @@ export function app(db: ReturnType<typeof open>) {
       }
       if (path === "/api/login") {
         const user = db
-          .prepare("select id,hash from users where email=?")
+          .prepare("select id,hash from users where active and email=?")
           .get(String(b.email).trim());
         const hash = String(user?.hash || dummy);
         const candidate = passwordHash(String(b.password), hash.split(":")[0]);
@@ -131,6 +133,17 @@ export function app(db: ReturnType<typeof open>) {
         );
         return send(200);
       }
+      if (
+        me &&
+        !db
+          .prepare(
+            "select id from users where id=? and active and manager is ?",
+          )
+          .get(me.id, me.manager)
+      )
+        return send(401);
+      if (me && (path === "/api/team" || path === "/api/meetings") && b)
+        return workflow(db, me, path === "/api/team", send, b);
       if (leadRoute && me) return leads(db, me, leadId, send, b);
       if (!me || me.role === "agent") return send(403);
       if (path === "/api/targets") return setTarget(db, me, b, send);
@@ -144,7 +157,9 @@ export function app(db: ReturnType<typeof open>) {
             manager !== me.id &&
             (me.role !== "owner" ||
               !db
-                .prepare("select id from users where role='do' and id=?")
+                .prepare(
+                  "select id from users where active and role='do' and id=?",
+                )
                 .get(manager))
           )
             return send(403);

@@ -46,7 +46,7 @@ export function leads(
   const agent =
     old?.agent ?? (me.role === "agent" ? me.id : Number(body.agent));
   const team = db
-    .prepare("SELECT manager FROM users WHERE id=? AND role='agent'")
+    .prepare("SELECT manager FROM users WHERE active AND id=? AND role='agent'")
     .get(agent)?.manager;
   const fail = (error: string) => send(400, { error });
   if (!team) return fail("Choose an agent.");
