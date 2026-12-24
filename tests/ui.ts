@@ -122,6 +122,16 @@ test("Role homes, generic login error and sign out", async (t) => {
       click("Dashboard");
       await wait("25%");
       await wait("₹123.45");
+      doc
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Show Annual premium"]',
+        )!
+        .click();
+      await wait("Download CSV");
+      await wait("Total ₹123.45");
+      await wait("Demo customer");
+      click("Close details");
+      await wait("Stale leads");
       click("Meetings");
       await wait("Request meeting");
       doc.querySelector<HTMLSelectElement>("select[name=destination]")!.value =

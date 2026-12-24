@@ -5,7 +5,36 @@ const metrics = [
   ["policies", "issued", "Policies issued"],
   ["premium", "collected", "Annual premium"],
 ] as const;
+import type { Entry } from "../server/reports.ts";
+const empty = {
+  supervisor: "",
+  stage: "",
+  product: "",
+  source: "",
+  area: "",
+  from: "",
+  to: "",
+};
+type Result = {
+  summary: Report[];
+  all: Report[];
+  options: Record<string, string[]>;
+  count: number;
+  page: number;
+  details: (Entry & { time: string })[];
+};
+async function query(body: string) {
+  const r = await fetch("/api/reports", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  });
+  if (!r.ok) throw Error();
+  return r.json();
+}
 type Report = {
+  stale: number;
+  supervisor: number;
   id: number;
   name: string;
   email: string;
@@ -22,20 +51,59 @@ const currentMonth = () =>
 export function Dashboard({ agent }: { agent: boolean }) {
   const [month, setMonth] = useState(currentMonth);
   const [selected, select] = useState(0);
-  const [rows, setRows] = useState<Report[]>();
+  const [filters, setFilters] = useState(empty);
+  const [metric, setMetric] = useState("");
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<Result>();
+  const params = JSON.stringify({
+    ...filters,
+    metric,
+    month,
+    page,
+    agent: selected,
+  });
+  const rows = result?.summary;
+  function changeFilter(key: string, value: string) {
+    message("");
+    setFilters({ ...filters, [key]: value });
+    setPage(1);
+  }
+  function openMetric(value: string) {
+    setMetric(value);
+    setPage(1);
+  }
+  async function download() {
+    try {
+      const { csv } = await query(
+        JSON.stringify({ ...JSON.parse(params), export: true }),
+      );
+      if (typeof csv !== "string") throw Error();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+      );
+      link.download = "leadtrack-" + metric + "-" + month + ".csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    } catch {
+      message("Export unavailable. Check access and retry.");
+    }
+  }
+
   const [editing, edit] = useState(false);
   const [saving, save] = useState(false);
   const [notice, message] = useState("");
   const [refresh, reload] = useState(0);
   useEffect(() => {
     let active = true;
-    fetch("/api/dashboard/" + month)
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
+    setResult(undefined);
+    if (filters.from && filters.to && filters.from > filters.to) {
+      message("From must be before or equal to Through.");
+      return;
+    }
+    query(params)
       .then((data) => {
-        if (active) setRows(data);
+        if (active) setResult(data);
       })
       .catch(() => {
         if (active)
@@ -44,7 +112,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
     return () => {
       active = false;
     };
-  }, [month, refresh]);
+  }, [params, refresh, filters.from, filters.to]);
   const person = rows?.find((r) => r.id === selected);
   const group = person ? [person] : (rows ?? []);
   const summary = group.length > 1;
@@ -66,7 +134,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
       });
       if (!res.ok) throw Error();
       edit(false);
-      setRows(undefined);
+      setResult(undefined);
       reload((n) => n + 1);
       message("Targets saved.");
     } catch {
@@ -92,8 +160,10 @@ export function Dashboard({ agent }: { agent: boolean }) {
             onChange={(e) => {
               const next = e.target.value;
               if (next !== month && /^[1-9]\d{3}-\d{2}$/.test(next)) {
-                setRows(undefined);
+                setResult(undefined);
                 setMonth(next);
+                setPage(1);
+                setFilters({ ...filters, from: "", to: "" });
                 edit(false);
                 message("");
               }
@@ -108,20 +178,100 @@ export function Dashboard({ agent }: { agent: boolean }) {
               value={selected}
               onChange={(e) => {
                 select(Number(e.target.value));
+                setPage(1);
                 edit(false);
                 message("");
               }}
             >
               <option value="0">All agents</option>
-              {rows?.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} · {r.manager} · {r.email}
-                </option>
-              ))}
+              {result?.all
+                .filter(
+                  (r) =>
+                    !filters.supervisor ||
+                    r.supervisor === Number(filters.supervisor),
+                )
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.manager} · {r.email}
+                  </option>
+                ))}
             </select>
           </label>
         )}
       </div>
+      <details className="filters">
+        <summary>Filter reports</summary>
+        <div className="metrics">
+          {!agent && (
+            <label>
+              DO / supervisor
+              <select
+                value={filters.supervisor}
+                onChange={(e) => {
+                  select(0);
+                  edit(false);
+                  changeFilter("supervisor", e.target.value);
+                }}
+              >
+                <option value="">All supervisors</option>
+                {[
+                  ...new Map(
+                    result?.all.map((a) => [a.supervisor, a.manager]),
+                  ).entries(),
+                ].map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(["from", "to"] as const).map((k) => (
+            <label key={k}>
+              {k === "from" ? "From" : "Through"} (IST)
+              <input
+                type="date"
+                value={filters[k]}
+                min={k === "to" ? filters.from : undefined}
+                max={k === "from" ? filters.to : undefined}
+                onChange={(e) => changeFilter(k, e.target.value)}
+              />
+            </label>
+          ))}
+          {(["stage", "product", "source", "area"] as const).map((k) => (
+            <label key={k}>
+              {k[0].toUpperCase() + k.slice(1)}
+              <select
+                value={filters[k]}
+                onChange={(e) => changeFilter(k, e.target.value)}
+              >
+                <option value="">All</option>
+                {[...new Set([...(result?.options[k] ?? []), filters[k]])]
+                  .filter(Boolean)
+                  .map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <p>
+          Dates narrow the selected month. For stale leads they apply to the
+          last activity across all months. Targets stay monthly.
+        </p>
+        <button
+          className="light"
+          onClick={() => {
+            message("");
+            setFilters(empty);
+            select(0);
+            setPage(1);
+            edit(false);
+          }}
+        >
+          Reset filters
+        </button>
+      </details>
       {notice && <p role="status">{notice}</p>}
       {!rows ? (
         !notice ? (
@@ -208,7 +358,14 @@ export function Dashboard({ agent }: { agent: boolean }) {
               return (
                 <article key={key}>
                   <span>{label}</span>
-                  <strong>{format(actual, key === "premium")}</strong>
+                  <button
+                    className="metricValue"
+                    aria-label={"Show " + label}
+                    aria-pressed={metric === measure}
+                    onClick={() => openMetric(measure)}
+                  >
+                    <strong>{format(actual, key === "premium")}</strong>
+                  </button>
                   <progress
                     aria-label={label + " progress"}
                     max={100}
@@ -224,11 +381,86 @@ export function Dashboard({ agent }: { agent: boolean }) {
               );
             })}
           </div>
+          <button className="light" onClick={() => openMetric("stale")}>
+            Stale leads · {group.reduce((n, r) => n + r.stale, 0)}
+          </button>
+          <small>
+            {" "}
+            Open leads with no qualifying activity for 14 days or longer, as of
+            today.
+          </small>
+          {metric && result && (
+            <section className="details">
+              <div className="leadbar">
+                <h3>
+                  {metrics.find((m) => m[1] === metric)?.[2] ?? "Stale leads"} ·{" "}
+                  {result.count} records
+                </h3>
+                <button className="light" onClick={() => openMetric("")}>
+                  Close details
+                </button>
+              </div>
+              {metric === "visits" && (
+                <p>Each visit or completed meeting has its own row.</p>
+              )}
+              {metric === "collected" && (
+                <p>
+                  Total{" "}
+                  {format(
+                    group.reduce((n, r) => n + r.collected, 0),
+                    true,
+                  )}
+                </p>
+              )}
+              {result.count === 0 ? (
+                <p>No matching records.</p>
+              ) : (
+                <button onClick={download}>
+                  Download CSV · All {result.count}
+                </button>
+              )}
+              {result.details.map((r) => (
+                <article key={[r.lead, r.kind, r.item].join("-")}>
+                  <b>
+                    #{r.lead} · {r.title}
+                  </b>{" "}
+                  · {r.stage}
+                  <p>
+                    {r.kind} · {r.time} IST{" "}
+                    {r.metric === "issued" && format(r.amount, true)}
+                  </p>
+                  <footer>
+                    {[r.name, r.manager, r.area, r.product, r.source]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </footer>
+                </article>
+              ))}
+              {result.count > 10 && (
+                <div className="row">
+                  <button
+                    disabled={result.page === 1}
+                    onClick={() => setPage(result.page - 1)}
+                  >
+                    Previous
+                  </button>{" "}
+                  {result.page} / {Math.ceil(result.count / 10)}{" "}
+                  <button
+                    disabled={result.page * 10 >= result.count}
+                    onClick={() => setPage(result.page + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
           {!group.some((r) => r.added || r.visits || r.issued) && (
             <p>No recorded activity for these metrics this month.</p>
           )}
           <footer>
-            Meetings include visits and completed requests. Premium includes issued policies only.
+            Meetings include visits and completed requests. Premium includes
+            issued policies only.
           </footer>
           {!agent && !person && (
             <>
@@ -240,6 +472,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
                   className="leaditem"
                   onClick={() => {
                     select(r.id);
+                    setPage(1);
                     message("");
                   }}
                 >

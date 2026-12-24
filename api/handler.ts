@@ -1,3 +1,4 @@
+import { report } from "../server/reports.ts";
 import { createClient } from "@supabase/supabase-js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -87,6 +88,14 @@ export default async function handler(
       ...options,
       global: { headers: { Authorization: "Bearer " + token } },
     });
+    if (route === "reports" && post) {
+      const { data, error } = await client.rpc("leadtrack_report", {
+        period: body.month,
+      });
+      if (error) return send(503);
+      if (!Array.isArray(data)) return send(data?.status ?? 403);
+      return send(200, report(data, body));
+    }
     if (route === "users" && post) {
       const { data, error } = await client.rpc("leadtrack_api", {
         route: "home",

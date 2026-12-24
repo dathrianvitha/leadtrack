@@ -287,6 +287,130 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
   const leadId = db.prepare("select id from leads where agent=?").get(aid)!.id;
   const path = "/api/leads/" + leadId;
   await t.test(
+    "TC21–22 combined report filters, scope, pagination, premium and IST",
+    async () => {
+      const fetchReport = async (c: string, params: object) =>
+        (
+          await request("/api/reports", c, {
+            month,
+            metric: "visits",
+            ...params,
+          })
+        ).json();
+      for (const period of ["2020-01", "2020-02"])
+        assert.equal((await fetchReport(agent, { month: period })).count, 1);
+      db.exec("SAVEPOINT fixtures");
+      try {
+        const product = db
+          .prepare("select id from catalog where kind='Product' limit 1")
+          .get()!.id;
+        const source = db
+          .prepare("select id from catalog where kind='Source' limit 1")
+          .get()!.id;
+        const now = Date.now();
+        db.prepare(
+          "update leads set name=?,stage='Policy Issued',issued=?,actual=12345,area='North',product=?,source=? where id=?",
+        ).run('=Demo,"X"', now, product, source, leadId);
+        for (let i = 0; i < 12; i++)
+          db.prepare(
+            "insert into events(lead,agent,actor,time,kind,detail) values (?,?,?,?,'Visit','demo')",
+          ).run(leadId, aid, aid, now);
+        const day = new Date(now + 19800000).toISOString().slice(0, 10);
+        const filters = {
+          agent: aid,
+          supervisor: doA,
+          from: day,
+          to: day,
+          stage: "Policy Issued",
+          area: "North",
+          product: db
+            .prepare("select name from catalog where id=?")
+            .get(product)!.name,
+          source: db.prepare("select name from catalog where id=?").get(source)!
+            .name,
+        };
+        const first = await fetchReport(owner, filters);
+        assert.ok(first.count >= 12);
+        assert.equal(first.summary[0].visits, first.count);
+        assert.equal(first.details.length, 10);
+        const second = await fetchReport(owner, { ...filters, page: 2 });
+        assert.equal(second.details.length, first.count - 10);
+        const file = (await fetchReport(a, { ...filters, export: true })).csv;
+        assert.equal(file.split("\r\n").length, first.count + 1);
+        assert.ok(file.includes("'=Demo," + '""X""'));
+        for (const user of [peer, b])
+          assert.equal(
+            (await fetchReport(user, { ...filters, export: true })).csv.split(
+              "\r\n",
+            ).length,
+            1,
+          );
+        assert.equal(
+          (await fetchReport(agent, { ...filters, area: "South" })).count,
+          0,
+        );
+        const money = await fetchReport(agent, {
+          ...filters,
+          metric: "collected",
+        });
+        assert.equal(money.summary[0].collected, 12345);
+        assert.equal(money.details[0].amount, 12345);
+        assert.match(
+          (
+            await fetchReport(agent, {
+              ...filters,
+              metric: "collected",
+              export: true,
+            })
+          ).csv,
+          /123\.45/,
+        );
+      } finally {
+        db.exec("ROLLBACK TO fixtures; RELEASE fixtures");
+      }
+    },
+  );
+  await t.test("P5 inactivity cutoff, resets and terminal stages", async () => {
+    db.exec("SAVEPOINT stale");
+    try {
+      const stale = async () =>
+        (
+          await (
+            await request("/api/reports", agent, { month, metric: "stale" })
+          ).json()
+        ).count;
+      const cutoff = Date.now() - 14 * 86400000;
+      db.prepare("update events set time=? where lead=?").run(
+        cutoff - 1,
+        leadId,
+      );
+      db.prepare(
+        "update leads set created=?,followup='2099-01-01' where id=?",
+      ).run(cutoff + 60000, leadId);
+      assert.equal(await stale(), 0);
+      db.prepare("update leads set created=? where id=?").run(cutoff, leadId);
+      assert.equal(await stale(), 1);
+      for (const kind of ["Stage changed", "Visit", "Note", "Follow-up"]) {
+        const id = db
+          .prepare(
+            "insert into events(lead,agent,actor,time,kind,detail) values(?,?,?,?,?,'reset')",
+          )
+          .run(leadId, aid, aid, Date.now(), kind).lastInsertRowid;
+        assert.equal(await stale(), 0);
+        db.prepare("delete from events where id=?").run(id);
+        assert.equal(await stale(), 1);
+      }
+      db.prepare("update leads set stage='Lost' where id=?").run(leadId);
+      assert.equal(await stale(), 0);
+      db.prepare(
+        "update leads set stage='Policy Issued',actual=1,issued=1 where id=?",
+      ).run(leadId);
+      assert.equal(await stale(), 0);
+    } finally {
+      db.exec("ROLLBACK TO stale; RELEASE stale");
+    }
+  });
+  await t.test(
     "TC17–18 private recipients, decisions and single credit",
     async () => {
       const inbox = async (c: string) =>

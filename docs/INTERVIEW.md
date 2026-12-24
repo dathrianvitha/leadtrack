@@ -54,11 +54,20 @@ Draw this flow from memory. React → API → authenticated user → permission 
 
 **Code walkthrough** — src/Workflow.tsx → server/http.ts → server/workflow.ts → server/dashboard.ts. For hosted behavior follow api/handler.ts → supabase/migrations/003_workflow.sql. Show TC04–05 and TC17–18 in tests/app.ts, PostgreSQL checks in tests/cloud.ts and the UI flow in tests/ui.ts.
 
+## P5 · Reporting · local implementation
+
+**How do you keep dashboards and exports consistent?** “Both database queries select activities for the signed-in role. The server applies one set of filters before calculating totals, slicing pages or generating the full CSV.” ఒక leadకి రెండు visits ఉంటే రెండు rows రావాలి. Compare all page IDs with the CSV. For premium compare the sum in paise, then display rupees.
+
+**What resets inactivity?** Creation starts the clock. Stage changes, notes, visits and follow-up edits reset it. Future appointment dates do not count as activity. 14 రోజులు పూర్తయితే open lead stale అవుతుంది. Lost and issued leads stay out.
+
+**What would you improve at scale?** The API currently receives the scoped month and stale rows before paging. Push filters and paging into indexed database queries and stream large exports. Concurrent edits can change later exports because each download rechecks live data.
+
+**Demo** — Dashboard → Filter reports → choose agent and area → select Meetings held → compare the count with CSV rows excluding the header. Show a second team's login to explain access boundaries.
+
 ## Future phases · design practice only
 
 | Phase | Interview question | Suggested answer |
 | --- | --- | --- |
-| P5 Reporting | Why might CSV and dashboard totals differ? | Filters లేదా counting unit వేరైతే mismatch వస్తుంది. I would reuse the same scoped filters and reconcile two visits to one lead against two activity rows. |
 | P6 PWA | Does installation prove offline support? | Android install already worked. Offline writes require separate storage and retry handling. I would also check 360 px layouts, logout cleanup and setup from scratch. |
 | P7 Offline sync | What if the server saved a lead but the response was lost? | ప్రతి pending creationకి stable ID ఉంచుతాను. Retrying the same ID should return the original result. Test a dropped acknowledgement and a separate duplicate mobile. |
 | P8 Stages | How would you rename a won stage safely? | Stable stage ID and classificationతో reports calculate చేస్తాను. Preserve historical labels and compare issued totals before and after renaming. |

@@ -327,3 +327,36 @@ article {
 nav {
   flex-wrap: wrap;
 }
+
+.filters {
+  margin: 14px 0;
+  border-block: 1px solid #dce7e3;
+  padding: 6px 0;
+}
+.filters select,
+.filters input {
+  max-width: 100%;
+}
+.metricValue {
+  display: block;
+  color: #126553;
+  background: transparent;
+  padding: 5px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.metricValue:hover,
+.metricValue[aria-pressed="true"] {
+  color: #094638;
+  background: #daf1e8;
+}
+.details {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #dce7e3;
+  box-shadow: none;
+}
+.details h3 {
+  margin: 0;
+}

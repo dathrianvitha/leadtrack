@@ -1,6 +1,6 @@
 # Implementation handoff
 
-**Current state** — P1–P3 verified. P4 implemented locally, pending mobile and live verification. See [interview practice](INTERVIEW.md). See [setup](../README.md).
+**Current state** — P1–P3 verified. P4 deployed, user confirmed live scheduling. P5 implemented locally. See [interview practice](INTERVIEW.md). See [setup](../README.md).
 
 | Phase | Priority | Status | Gate evidence |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@
 | P2 Leads | Must-have | Verified | TC07–08, TC11–14 and lead lists for TC06/10 passed |
 | P3 Targets and release | Must-have | Verified | Live owner, DO and agent role checks passed after migration 002. |
 | P4 Meetings and departures | Should-have | In progress | TC04–05 and TC17–18 passed locally. Mobile and hosted checks pending. |
-| P5 Reporting | Should-have | Not started | — |
+| P5 Reporting | Should-have | In progress | TC21–22 automated checks passed. Browser, mobile and hosted checks pending. |
 | P6 Installation | Should-have | In progress | User confirmed Android install. Remaining rehearsal and cleanup checks pending. |
 | P7 Offline | Bonus | Not started | — |
 | P8 Stages | Bonus | Not started | — |
@@ -96,3 +96,14 @@ Use Not started, In progress, Blocked or Verified. Mark Verified only after the 
 ## P4 hosted migration handoff
 
 - User supplied SQL results confirming the API signature and both active provisioning triggers, then reported SQL success via screenshot after the migration instructions. Do not repeat migration 003. Verify deployed assets, authenticated workflow and mobile behavior before closing P4.
+- Pushed main through 12606c0. Production main.js changed to an exact match of the local Phase 4 bundle. Root and manifest returned 200. Anonymous home and meetings requests returned 401. Next verify signed-in inbox loading and mobile flows with authorized test identities. No live accounts or records modified by the smoke check.
+
+## P5 local reporting and follow-up
+
+- User confirmed P4 scheduling on production. P4 mobile and departure checks remain open. P5 adds scoped POST /api/reports, dashboard filters, stale count and lists, ten-row pages and full filtered CSV. Current lead attributes filter past events. Stale is current across months, with optional IST bounds on last activity. Monthly targets remain unfiltered by lead attributes.
+- Typecheck, lint, build and 11/11 tests passed. SQLite exercised all resets, exclusions, TC21–22, CSV quoting, multiple pages and access denial. PGlite checked migration 004, isolation, stale leads, meeting and premium credit. JSDOM checked premium details. Temporary demo on port 4186 returned 3/3/2 stale leads and 2/2/1 premium CSV records for owner/DO/agent. No persistent data or cloud changes.
+- User confirmed browser filters, details, pagination and downloads. Reran 11/11 tests successfully. Checked the running local demo over HTTP for all three roles, five metrics and two filter sets (unfiltered and North plus Policy Issued). All 30 comparisons matched paged lead and event IDs against CSV and reconciled counts or premium. No demo records changed.
+- Next verify phone layouts, then approved hosted rollout per RELEASE.md. Pending scale limitation: scoped activity rows are filtered and paginated in the server process.
+## Phase 5 release
+
+- User supplied a SQL success screenshot after the migration 004 instructions. Release typecheck, lint, build and all 11 tests passed. Verify Vercel assets, authenticated reports and mobile layout after push. Do not reapply 004 without checking its existence.

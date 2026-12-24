@@ -1,3 +1,4 @@
+import { localReport } from "./reportQuery.ts";
 import { workflow } from "./workflow.ts";
 import { dashboard, setTarget } from "./dashboard.ts";
 import { leads } from "./leads.ts";
@@ -144,6 +145,8 @@ export function app(db: ReturnType<typeof open>) {
         return send(401);
       if (me && (path === "/api/team" || path === "/api/meetings") && b)
         return workflow(db, me, path === "/api/team", send, b);
+      if (me && path === "/api/reports")
+        return send(200, localReport(db, me, b));
       if (leadRoute && me) return leads(db, me, leadId, send, b);
       if (!me || me.role === "agent") return send(403);
       if (path === "/api/targets") return setTarget(db, me, b, send);

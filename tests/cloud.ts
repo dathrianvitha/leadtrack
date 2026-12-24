@@ -18,6 +18,7 @@ test("Hosted schema with simulated auth identities", async (t) => {
     readFileSync("supabase/migrations/002_profile_metadata.sql", "utf8"),
   );
   await db.exec(readFileSync("supabase/migrations/003_workflow.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/004_reports.sql", "utf8"));
   const ids = Array.from({ length: 5 }, () => randomUUID());
   await db.query(
     "insert into auth.users values($1,'owner@example.test','{}')",
@@ -120,7 +121,28 @@ test("Hosted schema with simulated auth identities", async (t) => {
       .visits,
     3,
   );
+  const rowsFor = async (i: number) => {
+    await db.query("select set_config('test.uid',$1,false)", [ids[i]]);
+    return (
+      await db.query<{ rows: import("../server/reports.ts").Entry[] }>(
+        "select public.leadtrack_report($1) as rows",
+        [month],
+      )
+    ).rows[0].rows;
+  };
+  const reportRows = await rowsFor(3);
+  assert.equal(reportRows.filter((r) => r.metric === "visits").length, 3);
+  assert.equal(reportRows.find((r) => r.metric === "issued")?.amount, 10001);
+  assert.ok((await rowsFor(2)).every((r) => !r.lead));
+  assert.ok((await rowsFor(4)).every((r) => !r.lead));
   await rpc(3, "leads/1", { ...sample, stage: "Met", revision: 2 });
+  await db.exec(
+    "reset role;update leadtrack.leads set created=1;update leadtrack.events set time=1;set role authenticated",
+  );
+  assert.equal(
+    (await rowsFor(1)).filter((r) => r.metric === "stale").length,
+    1,
+  );
   assert.equal(
     (
       Object.values(await rpc(3, "dashboard/" + month))[0] as Record<

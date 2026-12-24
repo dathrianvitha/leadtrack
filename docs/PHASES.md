@@ -38,8 +38,8 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 ### P5 — Reporting and follow-up · S2
 
-- [ ] Add stale indicators and counts, combined filters, metric detail lists and CSV using one scoped query contract.
-- [ ] Test all four activity resets and excluded terminal leads.
+- [x] Add stale indicators and counts, combined filters, metric detail lists and CSV using one scoped query contract.
+- [x] Test all four activity resets and excluded terminal leads.
 
 **Gate** — Pass TC21–TC22 and reconcile multi-visit and premium exports against the dashboard.
 
