@@ -1278,3 +1278,27 @@ header nav .moreNav {
   font-size: .68rem;
   line-height: 1.15rem;
 }
+
+.signOutDialog {
+  width: min(24rem, 90vw);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  color: inherit;
+  box-shadow: 0 16px 48px #102d3733;
+}
+.signOutDialog::backdrop {
+  background: rgb(10 31 40 / 52%);
+}
+.signOutDialog h2 {
+  margin: 0 0 1.25rem;
+  line-height: 1.4;
+}
+.signOutDialog > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: .75rem;
+}
+.signOutDialog button {
+  min-width: 5rem;
+}

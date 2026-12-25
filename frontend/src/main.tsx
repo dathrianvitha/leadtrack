@@ -4,7 +4,7 @@ import { useMeetingBadge } from "./MeetingBadge";
 import { Management, Meetings } from "./Workflow";
 import { Dashboard } from "./Dashboard";
 import { Leads } from "./Leads";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./main.css";
@@ -230,6 +230,7 @@ function Workspace() {
   return <App key={version} logout={logout} />;
 }
 function App({ logout }: { logout: () => void }) {
+  const signOutDialog = useRef<HTMLDialogElement>(null);
   const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
@@ -412,12 +413,36 @@ function App({ logout }: { logout: () => void }) {
   }
   return (
     <>
+      <dialog
+        ref={signOutDialog}
+        className="signOutDialog"
+        aria-labelledby="signOutQuestion"
+      >
+        <h2 id="signOutQuestion">Are you sure you want to sign out?</h2>
+        <div>
+          <button
+            autoFocus
+            className="light"
+            onClick={() => signOutDialog.current?.close()}
+          >
+            No
+          </button>
+          <button
+            onClick={() => {
+              signOutDialog.current?.close();
+              void queue.signOut(logout);
+            }}
+          >
+            Yes
+          </button>
+        </div>
+      </dialog>
       <header>
         {brand}
         <button
           className="light logout"
           disabled={busy}
-          onClick={() => queue.signOut(logout)}
+          onClick={() => signOutDialog.current?.showModal()}
         >
           <Icon name="exit" />
           Sign out

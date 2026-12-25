@@ -164,3 +164,9 @@ Production schema verified through 004 before rollout. Applied 005–007 in one 
 Added persistent unread request and response notifications for the meeting participants. Badge updates poll every 15 seconds and refresh on focus or reconnect. Opening the inbox acknowledges the notification IDs fetched before loading it. Existing meetings do not generate new notifications. Hosted rollout needs migration 008 before deploying the client.
 
 Added local HTTP and rendered navigation checks for unread count 1 on both Agent-to-DO and Agent-to-owner requests. Each request leaves the other recipient’s badge clear.
+
+Pushed meeting badge commit 72d8555 to the feature branch before applying migration 008. Production verified the notification routine, RLS and enabled trigger. Then pushed the commit to main. Password recovery changes remain local.
+
+## Sign-out confirmation
+
+Added the shared Yes/No dialog. No keeps the current view. Yes continues through the existing pending-lead safeguard. Typecheck, lint, build and 14 tests passed. The Chrome test initially clicked a disabled Add lead button. After waiting for readiness it passed, including modal cancellation and the offline warning. Local only.

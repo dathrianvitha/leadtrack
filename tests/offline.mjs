@@ -40,11 +40,14 @@ async function exercise() {
   };
   const click = async (label) => {
     await wait(label);
-    const button = Array.from(document.querySelectorAll("button")).find((b) =>
-      b.textContent.includes(label),
-    );
-    if (!button || button.disabled) throw Error("Unavailable " + label);
-    button.click();
+    for (let i = 0; i < 100; i++) {
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (b) => b.textContent.includes(label) && !b.disabled && b.getClientRects().length,
+      );
+      if (button) return button.click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    throw Error("Unavailable " + label);
   };
   const field = (key) => document.querySelector("[name=" + key + "]");
   const add = async () => {
@@ -60,6 +63,13 @@ async function exercise() {
       await add();
       await wait("Pending sync");
       await click("Sign out");
+      if (!document.querySelector("dialog:modal"))
+        throw Error("Missing sign out dialog");
+      await click("No");
+      if (warn || document.querySelector("dialog:modal"))
+        throw Error("Cancel failed");
+      await click("Sign out");
+      await click("Yes");
       await new Promise((r) => setTimeout(r, 200));
       if (!warn) throw Error("No logout warning");
       const registration = await navigator.serviceWorker.ready;

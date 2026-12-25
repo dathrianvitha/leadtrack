@@ -42,6 +42,13 @@ test("Role homes, generic login error and sign out", async (t) => {
     runScripts: "outside-only",
   });
   t.after(() => w.close());
+  // jsdom lacks the native dialog methods. Chrome exercises the modal in offline.mjs.
+  w.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  w.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   let cookie = "";
   let offlineLogout = false;
   w.fetch = async (path, init) => {
@@ -240,10 +247,27 @@ test("Role homes, generic login error and sign out", async (t) => {
         /NaN|Infinity|Edit targets/,
       );
     }
+    const page = doc.querySelector("main");
+    const dialog = doc.querySelector("dialog")!;
+    const signOut = doc.querySelector<HTMLButtonElement>("header .logout")!;
+    signOut.click();
+    assert.ok(dialog.open);
+    assert.equal(
+      dialog.querySelector("h2")?.textContent,
+      "Are you sure you want to sign out?",
+    );
+    const [no, yes] = dialog.querySelectorAll("button");
+    assert.equal(no.textContent, "No");
+    assert.equal(yes.textContent, "Yes");
+    no.click();
+    assert.equal(dialog.open, false);
+    assert.equal(doc.querySelector("main"), page);
+    assert.equal(w.localStorage.getItem("leadtrack:session"), "login");
     offlineLogout = role === "agent";
     doc
       .querySelector("header button")!
       .dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+    yes.click();
     if (offlineLogout) {
       await wait("Finish sign out");
       assert.doesNotMatch(
