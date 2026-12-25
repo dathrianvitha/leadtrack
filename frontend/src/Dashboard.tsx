@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigation } from "./navigation";
 import { Icon } from "./Art";
 const metrics = [
   ["leads", "added", "Leads added"],
@@ -51,11 +52,19 @@ const currentMonth = () =>
   new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
 
 export function Dashboard({ agent }: { agent: boolean }) {
-  const [month, setMonth] = useState(currentMonth);
-  const [selected, select] = useState(0);
-  const [filters, setFilters] = useState(empty);
-  const [metric, setMetric] = useState("");
-  const [page, setPage] = useState(1);
+  const nav = useNavigation();
+  const {
+    month = currentMonth(),
+    selected = 0,
+    metric = "",
+    page = 1,
+    editing = false,
+  } = nav.page;
+  const filters = { ...empty, ...nav.page.filters };
+  const setMonth = (month: string) => nav.update({ month });
+  const select = (selected: number) => nav.update({ selected });
+  const setFilters = (filters: typeof empty) => nav.update({ filters });
+  const setPage = (page: number) => nav.update({ page });
   const [result, setResult] = useState<Result>();
   const params = JSON.stringify({
     ...filters,
@@ -71,8 +80,8 @@ export function Dashboard({ agent }: { agent: boolean }) {
     setPage(1);
   }
   function openMetric(value: string) {
-    setMetric(value);
-    setPage(1);
+    if (!value) nav.back();
+    else if (value !== metric) nav.push({ metric: value, page: 1 });
   }
   const exporter = useRef<AbortController | null>(null);
   useEffect(() => () => exporter.current?.abort(), []);
@@ -102,7 +111,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
     }
   }
 
-  const [editing, edit] = useState(false);
+  const edit = (editing: boolean) => nav.update({ editing });
   const [saving, save] = useState(false);
   const [notice, message] = useState("");
   const [refresh, reload] = useState(0);
@@ -211,7 +220,14 @@ export function Dashboard({ agent }: { agent: boolean }) {
           </label>
         )}
       </div>
-      <details className="filters">
+      <details
+        className="filters"
+        open={!!nav.page.expanded}
+        onToggle={(e) => {
+          if (e.currentTarget.open !== !!nav.page.expanded)
+            nav.update({ expanded: e.currentTarget.open });
+        }}
+      >
         <summary>Filter reports</summary>
         <div className="metrics">
           {!agent && (
@@ -308,7 +324,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
             {!agent && person && !editing && (
               <button
                 onClick={() => {
-                  edit(true);
+                  nav.push({ editing: true });
                   message("");
                 }}
               >
@@ -345,7 +361,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
                   disabled={saving}
                   type="button"
                   className="light"
-                  onClick={() => edit(false)}
+                  onClick={nav.back}
                 >
                   Cancel
                 </button>
@@ -495,8 +511,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
                   key={r.id}
                   className="leaditem"
                   onClick={() => {
-                    select(r.id);
-                    setPage(1);
+                    nav.push({ selected: r.id, page: 1 });
                     message("");
                   }}
                 >
@@ -529,6 +544,7 @@ type Insight = {
   size: number;
 };
 function Insights({ month }: { month: string }) {
+  const nav = useNavigation();
   const [data, set] = useState<Insight[]>(),
     [failed, fail] = useState(false);
   useEffect(() => {
@@ -547,7 +563,14 @@ function Insights({ month }: { month: string }) {
   const funnel = data?.filter((r) => r.kind === "stage") ?? [],
     size = funnel[0]?.size ?? 0;
   return (
-    <details className="insights">
+    <details
+      className="insights"
+      open={!!nav.page.insights}
+      onToggle={(e) => {
+        if (e.currentTarget.open !== !!nav.page.insights)
+          nav.update({ insights: e.currentTarget.open });
+      }}
+    >
       <summary>Conversion funnel &amp; agent ranking</summary>
       <p>
         {month} · IST · All permitted agents, independent of detail filters.

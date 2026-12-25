@@ -1,4 +1,5 @@
 import type { Outbox, Pending } from "./outbox";
+import { useNavigation } from "./navigation";
 import { Icon } from "./Art";
 import { useState, useEffect, type FormEvent } from "react";
 type Lead = {
@@ -42,6 +43,7 @@ export function Leads({
   role: string;
   agents: { id: number; name: string; email: string }[];
 }) {
+  const nav = useNavigation();
   const [editing, edit] = useState<Pending>();
 
   const [list, setList] = useState<List>();
@@ -54,8 +56,8 @@ export function Leads({
   const draft = view === "new" ? editing?.fields : undefined;
   async function load(id?: number, body?: object) {
     if (!id && !body && !queue.online && role === "agent") {
-      edit(undefined);
-      setView(null);
+      edit(queue.rows.find((row) => row.operation === nav.page.correction));
+      setView(nav.page.lead === "new" ? "new" : null);
       setError("");
       return;
     }
@@ -82,15 +84,28 @@ export function Leads({
           );
         return json;
       };
-      if (body)
+      if (body) {
         id = (await fetchData(endpoint + (id ? "/" + id : ""), body)).id;
+        nav.update({ lead: id, correction: undefined });
+      }
       if (id) {
         const detail: Detail = await fetchData(endpoint + "/" + id);
         setStage(detail.lead.stage);
         setView(detail);
       } else {
-        setList(await fetchData(endpoint));
-        setView(null);
+        const loaded: List = await fetchData(endpoint);
+        setList(loaded);
+        if (typeof nav.page.lead === "number") {
+          const detail: Detail = await fetchData(
+            endpoint + "/" + nav.page.lead,
+          );
+          setView(detail);
+          setStage(detail.lead.stage);
+        } else if (nav.page.lead === "new") {
+          edit(queue.rows.find((row) => row.operation === nav.page.correction));
+          setStage(loaded.stages[0] ?? "New");
+          setView("new");
+        } else setView(null);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Connection failed. Retry.");
@@ -109,7 +124,8 @@ export function Leads({
       : undefined);
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const data = new FormData(form);
     if (!lead && role === "agent" && queue.enabled) {
       const fields = Object.fromEntries(
         Array.from(data, ([key, value]) => [key, String(value)]),
@@ -129,7 +145,9 @@ export function Leads({
         )
         .then(() => {
           edit(undefined);
-          setView(null);
+          delete form.dataset.dirty;
+          nav.update({ lead: undefined, correction: undefined });
+          nav.back();
           setError("");
         })
         .catch(() =>
@@ -173,6 +191,7 @@ export function Leads({
                 setError("");
                 setStage(list?.stages[0] ?? "New");
                 edit(undefined);
+                nav.push({ lead: "new" });
                 setView("new");
               }}
             >
@@ -197,6 +216,7 @@ export function Leads({
                 <button
                   disabled={busy}
                   onClick={() => {
+                    nav.push({ lead: "new", correction: row.operation });
                     edit(row);
                     setStage(list?.stages[0] ?? "New");
                     setError("");
@@ -281,7 +301,12 @@ export function Leads({
                   <Icon name="phone" />
                   {l.mobile}
                 </a>
-                <button disabled={busy} onClick={() => load(l.id)}>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (nav.push({ lead: l.id })) void load(l.id);
+                  }}
+                >
                   View details <span aria-hidden="true">→</span>
                 </button>
               </div>
@@ -292,7 +317,7 @@ export function Leads({
     );
   return (
     <>
-      <button disabled={busy} className="light" onClick={() => load()}>
+      <button disabled={busy} className="light" onClick={nav.back}>
         ← All leads
       </button>
       <div className="grid leadgrid">

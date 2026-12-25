@@ -60,6 +60,14 @@ async function exercise() {
   try {
     await wait("Add lead");
     if (stage === 0) {
+      await click("Dashboard");
+      await wait("Monthly progress");
+      history.back();
+      await wait("Add lead");
+      history.forward();
+      await wait("Monthly progress");
+      history.back();
+      await wait("Add lead");
       await add();
       await wait("Pending sync");
       await click("Sign out");

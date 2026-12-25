@@ -1,3 +1,8 @@
+import {
+  Navigation,
+  useNavigation,
+  useWorkspaceNavigation,
+} from "./navigation";
 import { Stages } from "./Stages";
 import { useOutbox } from "./outbox";
 import { useMeetingBadge } from "./MeetingBadge";
@@ -41,7 +46,8 @@ function OwnerDirectory({
   users: User[];
   load: () => Promise<void>;
 }) {
-  const [view, open] = useState<"do" | "agent" | null>(null);
+  const navigation = useNavigation();
+  const view = navigation.page.directory;
   const agents = users.filter((u) => u.role === "agent");
   const officers = users.filter((u) => u.role === "do");
   const members = view === "do" ? officers : agents;
@@ -58,7 +64,7 @@ function OwnerDirectory({
               <button
                 className="teamTile"
                 key={role}
-                onClick={() => open(role)}
+                onClick={() => navigation.push({ directory: role })}
               >
                 <span>
                   <Icon name={role === "do" ? "policies" : "Team"} />
@@ -78,7 +84,7 @@ function OwnerDirectory({
     );
   return (
     <section>
-      <button className="light teamBack" onClick={() => open(null)}>
+      <button className="light teamBack" onClick={() => navigation.back()}>
         ← Back to Team
       </button>
       <h2>
@@ -236,7 +242,11 @@ function App({ logout }: { logout: () => void }) {
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
   const meetingsBadge = useMeetingBadge(home?.me.id);
   const [notice, setNotice] = useState("");
-  const [tab, setTab] = useState("Team");
+  const navigation = useWorkspaceNavigation(
+    home?.me.id,
+    home?.me.role === "agent" ? "Leads" : "Team",
+  );
+  const tab = navigation.page.tab;
   const [role, setRole] = useState("agent");
   const [busy, setBusy] = useState(false);
   async function load() {
@@ -393,7 +403,7 @@ function App({ logout }: { logout: () => void }) {
         className={current === t ? "" : "light"}
         onClick={(e) => {
           e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-          setTab(t);
+          if (current === t || !navigation.push({ tab: t })) return;
           setNotice("");
           document.documentElement.scrollTop = 0;
         }}
@@ -477,186 +487,217 @@ function App({ logout }: { logout: () => void }) {
           )}
         </nav>
       </header>
-      <main>
-        <div className="welcome">
-          <Landscape />
-          <small>
-            {roles[me.role]} ·{" "}
-            {me.role === "agent"
-              ? "My account"
-              : owner
-                ? "Workspace overview"
-                : "My team"}
-          </small>
-          <Greeting name={me.name} />
-          <p>{me.email}</p>
-        </div>
-        {message}
-        {me.role === "agent" &&
-          (!queue.online ||
-            queue.rows.length > 0 ||
-            queue.message ||
-            !queue.enabled) && (
-            <section className="syncPanel">
-              <div role="status">
-                <strong>
-                  {queue.online ? "Online" : "Offline"} ·{" "}
-                  {queue.running ? "Syncing…" : queue.rows.length + " pending"}
-                </strong>
-                <p>
-                  {queue.enabled
-                    ? queue.message
-                    : "Offline saving unavailable on this device."}
-                </p>
-              </div>
-              {queue.rows.length > 0 && !queue.paused && (
-                <button
-                  className="light"
-                  disabled={queue.running || !queue.online}
-                  onClick={queue.retry}
-                >
-                  Sync now
-                </button>
-              )}
-              {queue.paused && (
-                <button onClick={() => window.location.reload()}>
-                  Check session
-                </button>
-              )}
-              {queue.rows.some((r) => r.problem) && (
-                <p>Needs attention · Open Leads to review.</p>
-              )}
-            </section>
-          )}
-        {owner && tab === "Stages" ? (
-          <Stages />
-        ) : tab === "Meetings" ? (
-          <Meetings agent={me.role === "agent"} onRead={meetingsBadge.update} />
-        ) : tab === "Dashboard" ? (
-          <Dashboard key={me.id} agent={me.role === "agent"} />
-        ) : me.role === "agent" || tab === "Leads" ? (
-          <Leads
-            key={me.id}
-            queue={queue}
-            role={me.role}
-            agents={users.filter((u) => u.active && u.role === "agent")}
-          />
-        ) : tab === "Team" ? (
-          <div className="grid">
-            {owner ? (
-              <OwnerDirectory users={users} load={load} />
-            ) : (
-              <section>
-                <h2>Directory · {users.length}</h2>
-                {!users.length && <p>Add your first agent to get started.</p>}
-                {users.map((u) => (
-                  <article key={u.id} className="member">
-                    <span className="avatar" aria-hidden="true">
-                      {u.name.trim().slice(0, 1).toUpperCase()}
-                    </span>
-                    <b>{u.name}</b>
-                    <p>{u.email}</p>
-                    <em>
-                      {roles[u.role]}{" "}
-                      {u.manager &&
-                        " · " +
-                          (users.find((x) => x.id === u.manager)?.name ||
-                            me.name)}
-                    </em>
-                    <Management u={u} users={users} owner={owner} load={load} />
-                  </article>
-                ))}
+      <Navigation.Provider value={navigation}>
+        <main
+          onInputCapture={(e) => {
+            const form = (e.target as HTMLElement).closest("form");
+            if (form) form.dataset.dirty = "true";
+          }}
+          onChangeCapture={(e) => {
+            const form = (e.target as HTMLElement).closest("form");
+            if (form) form.dataset.dirty = "true";
+          }}
+          onResetCapture={(e) => {
+            delete (e.target as HTMLFormElement).dataset.dirty;
+          }}
+        >
+          {navigation.depth > 0 &&
+            !navigation.page.lead &&
+            !navigation.page.directory && (
+              <button className="light" onClick={navigation.back}>
+                ← Back
+              </button>
+            )}
+          <div className="welcome">
+            <Landscape />
+            <small>
+              {roles[me.role]} ·{" "}
+              {me.role === "agent"
+                ? "My account"
+                : owner
+                  ? "Workspace overview"
+                  : "My team"}
+            </small>
+            <Greeting name={me.name} />
+            <p>{me.email}</p>
+          </div>
+          {message}
+          {me.role === "agent" &&
+            (!queue.online ||
+              queue.rows.length > 0 ||
+              queue.message ||
+              !queue.enabled) && (
+              <section className="syncPanel">
+                <div role="status">
+                  <strong>
+                    {queue.online ? "Online" : "Offline"} ·{" "}
+                    {queue.running
+                      ? "Syncing…"
+                      : queue.rows.length + " pending"}
+                  </strong>
+                  <p>
+                    {queue.enabled
+                      ? queue.message
+                      : "Offline saving unavailable on this device."}
+                  </p>
+                </div>
+                {queue.rows.length > 0 && !queue.paused && (
+                  <button
+                    className="light"
+                    disabled={queue.running || !queue.online}
+                    onClick={queue.retry}
+                  >
+                    Sync now
+                  </button>
+                )}
+                {queue.paused && (
+                  <button onClick={() => window.location.reload()}>
+                    Check session
+                  </button>
+                )}
+                {queue.rows.some((r) => r.problem) && (
+                  <p>Needs attention · Open Leads to review.</p>
+                )}
               </section>
             )}
-            <section>
-              <h2>Add team member</h2>
-              <form onSubmit={submit("users")}>
-                <label>
-                  Role
-                  <select
-                    name="role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                  >
-                    <option value="agent">Agent</option>
-                    {owner && <option value="do">Development Officer</option>}
-                  </select>
-                </label>
-                {owner && role === "agent" && (
+          {owner && tab === "Stages" ? (
+            <Stages />
+          ) : tab === "Meetings" ? (
+            <Meetings
+              agent={me.role === "agent"}
+              onRead={meetingsBadge.update}
+            />
+          ) : tab === "Dashboard" ? (
+            <Dashboard key={me.id} agent={me.role === "agent"} />
+          ) : me.role === "agent" || tab === "Leads" ? (
+            <Leads
+              key={me.id + "-" + navigation.restore}
+              queue={queue}
+              role={me.role}
+              agents={users.filter((u) => u.active && u.role === "agent")}
+            />
+          ) : tab === "Team" ? (
+            <div className="grid">
+              {owner ? (
+                <OwnerDirectory users={users} load={load} />
+              ) : (
+                <section>
+                  <h2>Directory · {users.length}</h2>
+                  {!users.length && <p>Add your first agent to get started.</p>}
+                  {users.map((u) => (
+                    <article key={u.id} className="member">
+                      <span className="avatar" aria-hidden="true">
+                        {u.name.trim().slice(0, 1).toUpperCase()}
+                      </span>
+                      <b>{u.name}</b>
+                      <p>{u.email}</p>
+                      <em>
+                        {roles[u.role]}{" "}
+                        {u.manager &&
+                          " · " +
+                            (users.find((x) => x.id === u.manager)?.name ||
+                              me.name)}
+                      </em>
+                      <Management
+                        u={u}
+                        users={users}
+                        owner={owner}
+                        load={load}
+                      />
+                    </article>
+                  ))}
+                </section>
+              )}
+              <section>
+                <h2>Add team member</h2>
+                <form onSubmit={submit("users")}>
                   <label>
-                    Reports to
-                    <select name="manager">
-                      {users
-                        .filter((u) => u.active && u.role !== "agent")
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} · {u.email}
-                          </option>
-                        ))}
+                    Role
+                    <select
+                      name="role"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                    >
+                      <option value="agent">Agent</option>
+                      {owner && <option value="do">Development Officer</option>}
                     </select>
                   </label>
-                )}
-                <label>
-                  Full name
-                  <input name="name" required maxLength={80} />
-                </label>
-                {credentials}
-                <button disabled={busy}>Create account</button>
+                  {owner && role === "agent" && (
+                    <label>
+                      Reports to
+                      <select name="manager">
+                        {users
+                          .filter((u) => u.active && u.role !== "agent")
+                          .map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} · {u.email}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    Full name
+                    <input name="name" required maxLength={80} />
+                  </label>
+                  {credentials}
+                  <button disabled={busy}>Create account</button>
+                </form>
+              </section>
+            </div>
+          ) : (
+            <section key={tab}>
+              <h2>{tab}</h2>
+              <form className="row" onSubmit={submit("catalog")}>
+                <input type="hidden" name="kind" value={tab.slice(0, -1)} />
+                <input
+                  aria-label="New name"
+                  name="name"
+                  required
+                  maxLength={80}
+                  placeholder="New name"
+                />
+                <button disabled={busy}>Add</button>
               </form>
-            </section>
-          </div>
-        ) : (
-          <section key={tab}>
-            <h2>{tab}</h2>
-            <form className="row" onSubmit={submit("catalog")}>
-              <input type="hidden" name="kind" value={tab.slice(0, -1)} />
-              <input
-                aria-label="New name"
-                name="name"
-                required
-                maxLength={80}
-                placeholder="New name"
-              />
-              <button disabled={busy}>Add</button>
-            </form>
-            {catalog
-              .filter((c) => c.kind + "s" === tab)
-              .map((c) => (
-                <article key={c.id + c.name}>
-                  <form
-                    className="row"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      save("catalog", {
-                        ...c,
-                        name: new FormData(e.currentTarget).get("name"),
-                      });
-                    }}
-                  >
-                    <input
-                      aria-label={"Rename " + c.name}
-                      name="name"
-                      defaultValue={c.name}
-                      maxLength={80}
-                      required
-                    />
-                    <button disabled={busy}>Save</button>
-                    <button
-                      disabled={busy}
-                      type="button"
-                      className="light"
-                      onClick={() =>
-                        save("catalog", { ...c, archived: !c.archived })
-                      }
+              {catalog
+                .filter((c) => c.kind + "s" === tab)
+                .map((c) => (
+                  <article key={c.id + c.name}>
+                    <form
+                      className="row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        save("catalog", {
+                          ...c,
+                          name: new FormData(e.currentTarget).get("name"),
+                        });
+                      }}
                     >
-                      {c.archived ? "Restore" : "Archive"}
-                    </button>
-                  </form>
-                </article>
-              ))}
-          </section>
-        )}
-      </main>
+                      <input
+                        aria-label={"Rename " + c.name}
+                        name="name"
+                        defaultValue={c.name}
+                        maxLength={80}
+                        required
+                      />
+                      <button disabled={busy}>Save</button>
+                      <button
+                        disabled={busy}
+                        type="button"
+                        className="light"
+                        onClick={() =>
+                          save("catalog", { ...c, archived: !c.archived })
+                        }
+                      >
+                        {c.archived ? "Restore" : "Archive"}
+                      </button>
+                    </form>
+                  </article>
+                ))}
+            </section>
+          )}
+        </main>
+      </Navigation.Provider>
     </>
   );
 }

@@ -172,6 +172,10 @@ test("Role homes, generic login error and sign out", async (t) => {
       } else {
         clickText("Dashboard");
         await wait("Agent breakdown");
+        w.history.back();
+        await wait("Directory");
+        w.history.forward();
+        await wait("Agent breakdown");
         assert.doesNotMatch(doc.body.textContent || "", /NaN|Infinity/);
         doc.querySelector<HTMLButtonElement>(".leaditem")!.click();
         await wait("Set targets");
@@ -191,11 +195,30 @@ test("Role homes, generic login error and sign out", async (t) => {
         Array.from(doc.querySelectorAll("button"))
           .find((b) => b.textContent === text)!
           .click();
+      click("Dashboard");
+      await wait("Monthly progress");
+      w.history.back();
+      await wait("+ Add lead");
+      w.history.forward();
+      await wait("Monthly progress");
+      w.history.back();
+      await wait("+ Add lead");
       click("+ Add lead");
       await wait("Save lead");
       const input = (key: string) =>
         doc.querySelector<HTMLInputElement>("input[name=" + key + "]")!;
       input("name").value = "Demo customer";
+      input("name").dispatchEvent(new w.Event("input", { bubbles: true }));
+      let prompted = false;
+      w.confirm = () => {
+        prompted = true;
+        return false;
+      };
+      w.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.ok(prompted);
+      assert.equal(input("name").value, "Demo customer");
+      w.confirm = () => true;
       input("mobile").value = "9000000002";
       input("visit").click();
       click("Save lead");
@@ -225,6 +248,12 @@ test("Role homes, generic login error and sign out", async (t) => {
       click("Dashboard");
       await wait("25%");
       await wait("₹123.45");
+      w.history.back();
+      await wait("Save changes");
+      assert.equal(input("name").value, "Demo customer");
+      w.history.forward();
+      await wait("Monthly progress");
+      await wait("₹123.45");
       doc
         .querySelector<HTMLButtonElement>(
           'button[aria-label="Show Annual premium"]',
@@ -233,7 +262,13 @@ test("Role homes, generic login error and sign out", async (t) => {
       await wait("Download CSV");
       await wait("Total ₹123.45");
       await wait("Demo customer");
+      w.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.ok(!doc.body.textContent?.includes("Close details"));
+      w.history.forward();
+      await wait("Close details");
       click("Close details");
+      await new Promise((resolve) => setTimeout(resolve, 80));
       await wait("Stale leads");
       click("Meetings");
       await wait("Request meeting");

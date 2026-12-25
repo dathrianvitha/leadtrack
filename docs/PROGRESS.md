@@ -170,3 +170,8 @@ Pushed meeting badge commit 72d8555 to the feature branch before applying migrat
 ## Sign-out confirmation
 
 Added the shared Yes/No dialog. No keeps the current view. Yes continues through the existing pending-lead safeguard. Typecheck, lint, build and 14 tests passed. The Chrome test initially clicked a disabled Add lead button. After waiting for readiness it passed, including modal cancellation and the offline warning. Local only.
+
+## Workspace navigation
+
+Added per-session Back and Forward for workspace tabs, team directories, lead forms, details, dashboard drill-downs and target editing. Browser history stores an opaque session reference and index. Page state and scroll positions stay in memory until reload or logout. The first workspace page asks before leaving. Dirty forms prompt before navigating away.
+Typecheck, lint, build and all 13 release tests passed. Chrome covered Agent Dashboard Back and Forward plus offline entry and sign-out. Physical Android gestures and browser-specific exit behavior still need device confirmation.
