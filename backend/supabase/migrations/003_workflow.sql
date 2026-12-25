@@ -1,9 +1,6 @@
 BEGIN;
 SET LOCAL search_path=leadtrack,pg_catalog;
 ALTER TABLE users ADD COLUMN active boolean NOT NULL DEFAULT true;
--- Retire only the banned temporary verification identities, keeping demo teams.
-UPDATE users u SET active=false FROM auth.users a WHERE a.id=u.identity_id
- AND a.banned_until>now() AND u.email IN ('testdo@example.test','testagent@example.test') AND u.role<>'owner';
 CREATE TABLE meetings(
  id serial PRIMARY KEY, lead INTEGER NOT NULL REFERENCES leads,
  requester INTEGER NOT NULL REFERENCES users, recipient INTEGER NOT NULL REFERENCES users,
