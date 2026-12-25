@@ -9,12 +9,12 @@ const query = `WITH activity AS (
  SELECT lead,requester,'visits','Meeting',completed,id FROM meetings WHERE completed IS NOT NULL
  UNION ALL
  SELECT l.id,l.agent,'issued','Issued',l.issued,0 FROM leads l WHERE l.issued IS NOT NULL
- AND coalesce((SELECT e.agent FROM events e WHERE e.lead=l.id AND e.destination='Policy Issued' ORDER BY e.id DESC LIMIT 1),l.agent)=l.agent
+ AND coalesce((SELECT e.agent FROM events e WHERE e.lead=l.id AND e.destination IN (SELECT name FROM stages WHERE category='won') ORDER BY e.id DESC LIMIT 1),l.agent)=l.agent
  UNION ALL
  SELECT l.id,l.agent,'stale','Last activity',coalesce((SELECT max(e.time) FROM events e WHERE e.lead=l.id AND e.kind IN ('Stage changed','Note','Visit','Follow-up') AND e.time>l.created),l.created),0
- FROM leads l WHERE l.stage NOT IN ('Policy Issued','Lost')
+ FROM leads l WHERE l.stage IN (SELECT name FROM stages WHERE category='open')
 ), details AS (
- SELECT a.*,l.name AS title,l.stage,l.area,p.name AS product,s.name AS source,
+ SELECT a.*,l.name AS title,(SELECT label FROM stages WHERE name=l.stage) AS stage,l.area,p.name AS product,s.name AS source,
  CASE WHEN a.metric='issued' THEN l.actual ELSE 0 END AS amount
  FROM activity a JOIN leads l ON l.id=a.lead AND l.agent=a.agent
  LEFT JOIN catalog p ON p.id=l.product LEFT JOIN catalog s ON s.id=l.source

@@ -1,0 +1,221 @@
+// Optional end-to-end test. Run after build with CHROME_PATH pointing to Chrome.
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { app } from "../backend/server/http.ts";
+import { open, createUser } from "../backend/server/db.ts";
+import assert from "node:assert/strict";
+
+async function exercise() {
+  const real = window.fetch.bind(window);
+  const report = (msg) => real("/result", { method: "POST", body: msg });
+  const stage = Number(sessionStorage.step || 0);
+  let disconnected = stage === 0;
+  let lost = stage === 1;
+  let warn = false;
+  window.confirm = () => {
+    warn = true;
+    return false;
+  };
+  Object.defineProperty(navigator, "onLine", { get: () => !disconnected });
+  window.fetch = async (path, init) => {
+    if (disconnected && path === "/api/sync") throw Error("Disconnected");
+    const response = await real(path, init);
+    if (path === "/api/sync" && lost) {
+      lost = false;
+      await response.json();
+      throw Error("Lost acknowledgement");
+    }
+    return response;
+  };
+  const wait = async (label) => {
+    for (let i = 0; i < 250; i++) {
+      if (document.body?.textContent.includes(label)) return;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    throw Error("Missing " + label);
+  };
+  const click = async (label) => {
+    await wait(label);
+    const button = Array.from(document.querySelectorAll("button")).find((b) =>
+      b.textContent.includes(label),
+    );
+    if (!button || button.disabled) throw Error("Unavailable " + label);
+    button.click();
+  };
+  const field = (key) => document.querySelector("[name=" + key + "]");
+  const add = async () => {
+    await click("Add lead");
+    await wait("Mobile *");
+    field("name").value = "Demo offline";
+    field("mobile").value = "9000000012";
+    await click(disconnected ? "Save on device" : "Save lead");
+  };
+  try {
+    await wait("Add lead");
+    if (stage === 0) {
+      await add();
+      await wait("Pending sync");
+      await click("Sign out");
+      await new Promise((r) => setTimeout(r, 200));
+      if (!warn) throw Error("No logout warning");
+      const registration = await navigator.serviceWorker.ready;
+      const old = (await caches.keys()).find((k) =>
+        k.startsWith("leadtrack-shell-"),
+      );
+      if (!old) throw Error("Missing initial shell");
+      await real("/upgrade", { method: "POST" });
+      await registration.update();
+      for (let i = 0; i < 150 && (await caches.keys()).includes(old); i++)
+        await new Promise((r) => setTimeout(r, 40));
+      if (
+        (await caches.keys()).includes(old) ||
+        !(await caches.keys()).some((k) => k.startsWith("leadtrack-shell-"))
+      )
+        throw Error("Shell did not update");
+      await real("/switch", { method: "POST" });
+      sessionStorage.step = "3";
+      location.reload();
+    } else if (stage === 3) {
+      await wait("Leads · 0");
+      await new Promise((r) => setTimeout(r, 250));
+      if (
+        document.body.textContent.includes("Demo offline") ||
+        document.body.textContent.includes("Sync paused")
+      )
+        throw Error("Wrong account");
+      await real("/switch", { method: "POST" });
+      sessionStorage.step = "1";
+      location.reload();
+    } else if (stage === 1) {
+      await wait("Will retry automatically");
+      sessionStorage.step = "2";
+      location.reload();
+    } else {
+      await wait("Leads · 1");
+      await wait("Lead synced.");
+      await add();
+      await wait("Mobile already exists");
+      await click("Correct lead");
+      await wait("Mobile *");
+      if (field("mobile").value !== "9000000012") throw Error("Lost draft");
+      field("mobile").value = "9000000013";
+      await click("Save lead");
+      await wait("Leads · 2");
+      disconnected = true;
+      window.dispatchEvent(new Event("offline"));
+      await wait("Offline ·");
+      await add();
+      await wait("Pending sync");
+      disconnected = false;
+      window.dispatchEvent(new Event("online"));
+      await wait("Mobile already exists");
+      await report("ok");
+    }
+  } catch (e) {
+    await report(e.message);
+  }
+}
+
+const db = open(true);
+const password = randomUUID();
+createUser(db, "Owner", "owner@example.test", password, "owner", null);
+const id = createUser(db, "Demo", "demo@example.test", password, "agent", 1);
+const other = createUser(
+  db,
+  "Other",
+  "other@example.test",
+  password,
+  "agent",
+  1,
+);
+let upgraded = false,
+  switched = false;
+const server = app(db);
+let finish;
+const result = new Promise((resolve) => {
+  finish = resolve;
+});
+const portServer = createServer(async (req, res) => {
+  if (req.url === "/sw.js" && !upgraded) {
+    res.setHeader("Content-Type", "text/javascript");
+    res.end(
+      readFileSync("dist/sw.js", "utf8").replace(
+        "prefix + ",
+        'prefix + "old-" + ',
+      ),
+    );
+    return;
+  }
+  if (req.url === "/upgrade") {
+    upgraded = true;
+    res.end();
+    return;
+  }
+  if (req.url === "/switch") {
+    switched = !switched;
+    db.prepare("update sessions set uid=?").run(switched ? other : id);
+    res.end();
+    return;
+  }
+  if (req.url === "/result") {
+    let value = "";
+    for await (const part of req) value += part;
+    res.end();
+    finish(value);
+    return;
+  }
+  if (req.url === "/") {
+    res.setHeader("Content-Type", "text/html");
+    const html = readFileSync("dist/index.html", "utf8").replace(
+      "<head>",
+      "<head><script>(" + exercise.toString() + ")()</script>",
+    );
+    res.end(html);
+    return;
+  }
+  server.emit("request", req, res);
+});
+portServer.listen(0, "127.0.0.1");
+await new Promise((resolve) => portServer.once("listening", resolve));
+const url = "http://127.0.0.1:" + portServer.address().port;
+const token = randomUUID().replaceAll("-", "").repeat(2);
+db.prepare("insert into sessions values(?,?,?)").run(
+  token,
+  id,
+  Date.now() + 90000,
+);
+portServer.prependListener("request", (req) => {
+  req.headers.cookie = "lt=" + token;
+});
+const browser = spawn(
+  process.env.CHROME_PATH,
+  [
+    "--headless",
+    "--disable-background-networking",
+    "--no-first-run",
+    "--user-data-dir=" + mkdtempSync(join(tmpdir(), "leadtrack-test-")),
+    url,
+  ],
+  { stdio: "ignore" },
+);
+browser.once("error", (e) => finish(e.message));
+browser.once("exit", () => finish("Chrome exited"));
+const timer = setTimeout(() => finish("Timeout"), 45000);
+try {
+  assert.equal(await result, "ok");
+  for (const table of ["leads", "sync_receipts"])
+    assert.equal(db.prepare("select count(*) as n from " + table).get().n, 2);
+  console.log(
+    "PASS Chrome IndexedDB: offline save, shell upgrade, user isolation, logout warning, reload, lost acknowledgement, duplicate correction and reconnect",
+  );
+} finally {
+  clearTimeout(timer);
+  browser.kill();
+  portServer.close();
+  portServer.closeAllConnections();
+  db.close();
+}

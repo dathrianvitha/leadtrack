@@ -284,6 +284,7 @@ export function Dashboard({ agent }: { agent: boolean }) {
           Reset filters
         </button>
       </details>
+      <Insights key={month} month={month} />
       {notice && <p role="status">{notice}</p>}
       {!rows ? (
         !notice ? (
@@ -517,5 +518,85 @@ export function Dashboard({ agent }: { agent: boolean }) {
         </>
       )}
     </section>
+  );
+}
+
+type Insight = {
+  kind: "agent" | "stage";
+  slot: number;
+  title: string;
+  total: number;
+  size: number;
+};
+function Insights({ month }: { month: string }) {
+  const [data, set] = useState<Insight[]>(),
+    [failed, fail] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/analytics/" + month, { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const rows = await r.json();
+        if (!controller.signal.aborted) set(rows);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => controller.abort();
+  }, [month]);
+  const funnel = data?.filter((r) => r.kind === "stage") ?? [],
+    size = funnel[0]?.size ?? 0;
+  return (
+    <details className="insights">
+      <summary>Conversion funnel &amp; agent ranking</summary>
+      <p>
+        {month} · IST · All permitted agents, independent of detail filters.
+      </p>
+      {failed ? (
+        <p role="alert">Analytics unavailable. Reopen Dashboard to retry.</p>
+      ) : !data ? (
+        "Loading…"
+      ) : (
+        <div className="grid">
+          <section>
+            <h2>Conversion funnel</h2>
+            <p>
+              {size} leads created this month in your current scope. Each lead
+              counts once per stage reached, including later progress.
+            </p>
+            {funnel.map((r) => (
+              <div key={r.slot}>
+                <div className="insightLine">
+                  <span>{r.title}</span>
+                  <strong>
+                    {r.total} · {size ? ((100 * r.total) / size).toFixed(1) : 0}
+                    %
+                  </strong>
+                </div>
+                <progress
+                  value={r.total}
+                  max={size || 1}
+                  aria-label={r.title}
+                />
+              </div>
+            ))}
+          </section>
+          <section>
+            <h2>Agent ranking</h2>
+            <p>Policies issued this month. Equal counts share a rank.</p>
+            {data
+              .filter((r) => r.kind === "agent")
+              .map((r) => (
+                <div className="insightLine" key={r.size}>
+                  <span>
+                    #{r.slot} · {r.title}
+                  </span>
+                  <strong>{r.total}</strong>
+                </div>
+              ))}
+          </section>
+        </div>
+      )}
+    </details>
   );
 }

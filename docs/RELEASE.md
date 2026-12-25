@@ -30,7 +30,7 @@ Use the root README for setup and docs/PROGRESS.md for release evidence.
 ## P4 release checklist
 
 - Local startup applies backend/server/004.sql after version 3. No new environment variables.
-- For a hosted release, back up the database and confirm migrations 001 and 002 are present. Review backend/supabase/migrations/003_workflow.sql including its two banned verification profile checks. Apply 003 once before deploying the matching Vercel build. Do not rerun earlier migrations or reset shared data.
+- For a hosted release, back up the database and confirm migrations 001 and 002 are present. Review backend/supabase/migrations/003_workflow.sql. Apply 003 once before deploying the matching Vercel build. Do not rerun earlier migrations or reset shared data.
 - Use disposable accounts in an isolated environment. Check agent → DO and agent → owner inbox isolation, completion retry and dashboard totals. Test deactivation with an open session and new login, then check reassignment, collision rollback and old DO access. Check the same flows at 360 px. Avoid deactivating production accounts for verification.
 - The hosted active flag blocks application access through the RPC. Supabase identity deletion is unnecessary. Keep the active check in place if rolling back the frontend.
 
@@ -38,3 +38,10 @@ Use the root README for setup and docs/PROGRESS.md for release evidence.
 
 - Local SQLite needs no schema change. Restart the backend with the matching build. Existing P4-only servers lack POST /api/reports.
 - After verifying 003 and recovery readiness, apply backend/supabase/migrations/004_reports.sql once before deploying the matching app. This adds the authenticated leadtrack_report RPC. No additional keys. Verify TC21–22 with different teams, a disabled account and mobile CSV downloads. Compare stale rows by last activity and issued premium by sum.
+
+## P8 and P9 release order
+
+1. Verify recovery and the migration history. Use a disposable Supabase project for rehearsal. Apply missing migrations in order through 007. Existing installations through 004 need only 005_sync.sql, 006_stages.sql and 007_analytics.sql. Never rerun earlier migrations.
+2. Use a GitHub revision containing the new code. The README button imports the default branch into Vercel and requests variable names. It does not provision Supabase, execute SQL or create users. Complete the README provisioning and isolated deployment checks before production.
+3. Confirm owner-only More → Stages, reorder and archive an unused stage, block deletion of a used one, rename a won stage and compare history and current reports. Reopen Leads in the installed PWA to refresh its stage list.
+4. Run TC01–28 with fictional fixtures. Compare monthly funnel counts and ranking ties across both teams. Check physical Android install, pending upgrade, reconnect, sign-out/back, CSV and screen sizes. Record evidence without secrets.

@@ -88,6 +88,13 @@ export default async function handler(
       ...options,
       global: { headers: { Authorization: "Bearer " + token } },
     });
+    if (!post && route?.startsWith("analytics/")) {
+      const { data, error } = await client.rpc("leadtrack_analytics", {
+        period: route.slice(10),
+      });
+      if (error) return send(503);
+      return send(data?.status ?? 200, data);
+    }
     if (route === "reports" && post) {
       const { data, error } = await client.rpc("leadtrack_report", {
         period: body.month,
@@ -95,6 +102,22 @@ export default async function handler(
       if (error) return send(503);
       if (!Array.isArray(data)) return send(data?.status ?? 403);
       return send(200, report(data, body));
+    }
+    if (route === "sync" && post) {
+      const { data, error, status } = await client.rpc("leadtrack_sync", {
+        payload: body,
+      });
+      if (error)
+        return send(
+          status === 401
+            ? 401
+            : error.code === "22003" ||
+                error.code === "22P02" ||
+                error.code === "22008"
+              ? 400
+              : 503,
+        );
+      return send(data?.status ?? 201, data);
     }
     if (route === "users" && post) {
       const { data, error } = await client.rpc("leadtrack_api", {
@@ -139,8 +162,8 @@ export default async function handler(
       !route ||
       !(
         post
-          ? /^(meetings|team|targets|catalog|leads(\/\d+)?)$/
-          : /^(meetings|home|dashboard\/\d{4}-\d{2}|leads(\/\d+)?)$/
+          ? /^(stages|meetings|team|targets|catalog|leads(\/\d+)?)$/
+          : /^(stages|meetings|home|dashboard\/\d{4}-\d{2}|leads(\/\d+)?)$/
       ).test(route)
     )
       return send(404);

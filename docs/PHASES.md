@@ -55,19 +55,19 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 ### P7 — Offline creation and sync · B1
 
-- [ ] Persist pending leads by user, handle retries, conflicts, logout warnings and upgrades.
+- [x] Persist pending leads by user, handle retries, conflicts, logout warnings and upgrades.
 
 **Gate** — Pass TC25 and TC27, repeat TC26 and simulate a lost acknowledgement and a duplicate.
 
 ### P8 — Stage configuration · B2
 
-- [ ] Add owner-only stage administration. Make reports, stale logic and issuance use classifications. Preserve historical labels.
+- [x] Add owner-only stage administration. Make reports, stale logic and issuance use classifications. Preserve historical labels.
 
 **Gate** — Pass TC15–TC16. Verify renaming a won stage preserves policy counts and old history.
 
 ### P9 — Analytics and deployment shortcut · B3–B5
 
-- [ ] Implement agreed funnel and ranking rules. Add a deploy button and document remaining provisioning steps.
+- [x] Implement agreed funnel and ranking rules. Add a deploy button and document remaining provisioning steps.
 
 **Gate** — Compare reports with a hand-counted fixture, verify team isolation, exercise the button in a fresh environment and rerun TC01–TC28.
 

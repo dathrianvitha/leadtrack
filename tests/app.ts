@@ -161,7 +161,7 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
   }
   await t.test(
     "TC06–TC08 and TC10–TC14 lead access, history and reversals",
-    async () => {
+    async (t) => {
       const path = "/api/leads",
         peer = await login("A2"),
         other = await login("B1");
@@ -184,7 +184,27 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
           400,
         );
       }
-      const created = await request(path, agent, lead);
+      const pending = {
+        ...lead,
+        creator: target.agent,
+        operation: "12345678-1234-4234-8234-123456789abc",
+      };
+      for (const other of [peer, a, owner])
+        assert.equal((await request("/api/sync", other, pending)).status, 403);
+      const created = await request("/api/sync", agent, pending);
+      assert.deepEqual(
+        await (await request("/api/sync", agent, pending)).json(),
+        await created.clone().json(),
+      );
+      assert.equal(
+        (
+          await request("/api/sync", agent, {
+            ...pending,
+            operation: "22345678-1234-4234-8234-123456789abc",
+          })
+        ).status,
+        409,
+      );
       assert.equal(created.status, 201);
       const detail = path + "/" + (await created.json()).id;
       const read = async () => (await request(detail, agent)).json();
@@ -234,6 +254,66 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
         200,
       );
       assert.equal((await report(owner)).length, 4);
+      await t.test(
+        "TC15–16 stage controls, historical labels, scoped funnel and shared ranks",
+        async () => {
+          const change = (body: object) => request("/api/stages", owner, body);
+          const add = { label: "Signed", category: "won", action: "add" };
+          assert.equal((await request("/api/stages", agent, add)).status, 403);
+          const stages = await (await change(add)).json();
+          const key = stages.at(-1).name;
+          assert.equal(
+            (await (await change({ action: "up", key })).json()).at(-2).name,
+            key,
+          );
+          const rename = {
+            key: "Policy Issued",
+            label: "Approved",
+            category: "won",
+            enabled: true,
+            action: "save",
+          };
+          assert.equal((await change(rename)).status, 200);
+          assert.equal(
+            (await change({ ...rename, category: "open" })).status,
+            409,
+          );
+          assert.equal(
+            (await change({ action: "delete", key: "New" })).status,
+            409,
+          );
+          assert.equal((await report(agent))[0].issued, 1);
+          assert.ok((await read()).history[1].detail.includes("Policy Issued"));
+          type Stat = {
+            slot: number;
+            total: number;
+            size: number;
+            title: string;
+            kind: string;
+          };
+          const stats = async (cookie: string): Promise<Stat[]> =>
+            (await request("/api/analytics/" + month, cookie)).json();
+          const all = await stats(owner);
+          assert.deepEqual(
+            all.filter((s) => s.kind === "agent").map((s) => s.slot),
+            [1, 2, 2, 2],
+          );
+          assert.equal(all.find((s) => s.title === "Approved")?.total, 1);
+          assert.equal(
+            (await stats(b)).find((s) => s.title === "Approved")?.total,
+            0,
+          );
+          assert.equal(
+            (await stats(agent)).filter((s) => s.kind === "agent").length,
+            1,
+          );
+          assert.equal(
+            (await change({ ...rename, label: rename.key })).status,
+            200,
+          );
+          assert.equal((await change({ action: "delete", key })).status, 200);
+        },
+      );
       const current = (await report(agent))[0];
       assert.equal(current.issued, 1);
       assert.equal((current.issued / current.policies) * 100, 25);

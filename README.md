@@ -1,5 +1,9 @@
 # LeadTrack
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fdathrianvitha%2Fleadtrack&env=SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,SUPABASE_SECRET_KEY&envDescription=Use%20a%20separate%20Supabase%20project%20configured%20using%20the%20README)
+
+The button starts a Vercel project import from the GitHub default branch. Confirm it contains migrations 005–007 before testing the bonus features. Provide your own Supabase project, migrations, server environment variables and initial administrator as described below. Use a separate project for rehearsals.
+
 ## Repository layout
 
 - frontend/ contains React, CSS, index.html, PWA assets and the build script.
@@ -32,7 +36,7 @@ Set DEMO_PASSWORD and run `npm.cmd run seed`. Sign in with that password and any
 
 Set OWNER_EMAIL to a fictional email and OWNER_PASSWORD to a local password. Run `npm.cmd run owner`. Sign in as that owner, create two Development Officers in Team, then create agents using Reports to. A DO can add agents only to their own team. Use Products and Sources to manage catalog entries.
 
-Both commands apply migrations 001 through 004 on a new database and refuse to overwrite existing accounts. Keep credentials in a safe place and clear setup passwords from .env after initialization. The local database lives under .local and persists across restarts. There is no public registration or password reset.
+Both commands apply migrations 001 through 006 on a new database and refuse to overwrite existing accounts. Keep credentials in a safe place and clear setup passwords from .env after initialization. The local database lives under .local and persists across restarts. There is no public registration or password reset.
 
 ## Verification
 
@@ -67,7 +71,7 @@ The local server and SQLite file are for local use. Vercel uses the separate clo
 
 For a fresh deployment use a new Supabase project, a fresh Vercel account with repository access and fictional test identities. Do not replay migrations on the existing live database. In Supabase use SQL Editor to run each complete migration file as a separate query. Stop on errors.
 
-1. Use an empty Supabase project. Disable public signups in Auth. Run [001](backend/supabase/migrations/001_leadtrack.sql) once, then [002](backend/supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. For the current release also apply [003](backend/supabase/migrations/003_workflow.sql) and [004](backend/supabase/migrations/004_reports.sql) in order, skipping previously applied migrations. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
+1. Use an empty Supabase project. Disable public signups in Auth. Run [001](backend/supabase/migrations/001_leadtrack.sql) once, then [002](backend/supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. For the current release also apply [003](backend/supabase/migrations/003_workflow.sql), [004](backend/supabase/migrations/004_reports.sql), [005](backend/supabase/migrations/005_sync.sql), [006](backend/supabase/migrations/006_stages.sql) and [007](backend/supabase/migrations/007_analytics.sql) in order, skipping previously applied migrations. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
 2. In Auth create one confirmed email/password user with a strong unique password. Verify the user ID. Replace the placeholder below with that UUID in SQL Editor. Expect one inserted row. Only one owner is allowed.
 
 ~~~sql
@@ -94,3 +98,14 @@ where id='REPLACE_WITH_CONFIRMED_USER_UUID'::uuid and email_confirmed_at is not 
 2. At 360 px check navigation, lead entry, visit history, dashboard filters, meeting decisions and CSV download. Inspect the downloaded file on the phone. On a shared device use only fictional exports. Sign-out cannot remove downloads saved outside the browser.
 3. Open the same test account in two tabs. Sign out in one and check that neither tab, Back nor reopening the app shows previous lead data. Sign in as an unrelated agent and repeat. If disconnected during sign-out, reconnect and select Finish sign out before handing over the phone. Keep browser storage enabled for the pending lock and tab notifications.
 4. Only public shell assets are cached. Reopen online after a release and close old tabs to allow the new worker to activate. Offline lead entry and synchronization are outside Phase 6.
+
+## Phase 7 · Offline lead entry
+
+Apply migration 005 once after 004 and before publishing this client. SQLite applies 005 when the server starts. No extra environment variables. All new Agent submissions use the same receipt path, including online submissions.
+
+1. Sign in online as an Agent, open Leads, disconnect and add a fictional lead. Wait for Pending sync before leaving. Only new Agent leads support offline entry. A cold start requires a connection to verify identity.
+2. Reconnect with the app open or reopen online. Sync runs at startup, on focus, on reconnect, manually and periodically. Check one matching lead. An expired session requires signing back into the same account.
+3. Reuse the same mobile in the team. Review Needs attention and correct the entry or explicitly discard it. Signing out warns and retains unfinished entries for that account.
+4. Use a trusted device with dummy data. IndexedDB is local browser storage, not encrypted per user. Clearing site data, private browsing cleanup or storage eviction can lose unsynced entries. Never reset a database or reuse a test origin with pending leads.
+
+After npm run build, optionally set CHROME_PATH to an installed Chrome executable and run node tests/offline.mjs. It launches an isolated temporary Chrome profile against in-memory SQLite. It simulates connectivity signals, a dropped response and a shell revision change. Test real device connectivity separately.

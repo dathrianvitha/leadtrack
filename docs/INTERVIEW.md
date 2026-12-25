@@ -86,3 +86,19 @@ Self-check — One completion credit before departure. B receives the lead with 
 **How do you prevent data leaking after logout?** “We unmount the workspace, stop outstanding CSV exports, tell other tabs about session changes and recheck identity after a history restore. If the server cannot confirm logout, the app shows a lock and retry screen.” Browser download చేసిన CSV phoneలో ఉంటుంది. Shared devicesలో ఈ limitationని explain చేయాలి.
 
 **How do you validate a release?** “I check the manifest, icon dimensions, cache boundaries and mobile controls, then compare results on an installed Android app. A fresh account deployment is a separate acceptance check.”
+
+## P7 · Offline creation
+
+**Why use an operation ID when mobile numbers are already unique?** A mobile identifies a possible duplicate within a team. An operation ID identifies one submission. After a dropped response, a receipt for the same authenticated creator and operation returns the original ID. A different submission with that mobile still needs review.
+
+**What happens if the app closes?** IndexedDB commits before showing Pending sync. On the next authenticated launch, the queue retries. The lead, history and receipt commit together on the server. Network delivery may repeat while the database effect happens once.
+
+**What is the security boundary?** Account filtering separates the UI. The server checks active identity and role for each submission. Local storage is accessible to the browser profile, so demo data and a trusted device are essential.
+
+## P8 · Why keep a stable stage key?
+
+Renaming changes the display label. History stores the original event description, while policy and stale calculations use classifications. Used stages can be retired without losing historical references.
+
+## P9 · Why can funnel counts differ from policy rankings?
+
+The funnel groups by creation month and counts a lead once per stage reached, even after a reversal. Rankings use the effective issue month. Two agents with equal counts share a rank, so counts 4, 4, 2 produce ranks 1, 1, 3. Permissions are applied before ranking.

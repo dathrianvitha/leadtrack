@@ -1,6 +1,6 @@
 # Implementation handoff
 
-**Current state** — P1–P3 verified. P4 deployed, user confirmed live scheduling. P5 deployed and user confirmed mobile browser checks. P6 local implementation tested. See [interview practice](INTERVIEW.md). See [setup](../README.md).
+**Current state** — P1–P3 verified. P4 deployed, user confirmed live scheduling. P5 deployed and user confirmed mobile browser checks. P6 published. P7–P9 implemented locally. Release gates remain open. See [interview practice](INTERVIEW.md). See [setup](../README.md).
 
 | Phase | Priority | Status | Gate evidence |
 | --- | --- | --- | --- |
@@ -10,9 +10,9 @@
 | P4 Meetings and departures | Should-have | In progress | TC04–05 and TC17–18 passed locally. Mobile and hosted checks pending. |
 | P5 Reporting | Should-have | In progress | TC21–22 automated checks passed. Browser and mobile confirmed by user. |
 | P6 Installation | Should-have | In progress | User confirmed Android install. Local cleanup and Agent 360 px checks passed. Physical retest and fresh Vercel rehearsal pending. |
-| P7 Offline | Bonus | Not started | — |
-| P8 Stages | Bonus | Not started | — |
-| P9 Analytics and deployment | Bonus | Not started | — |
+| P7 Offline | Bonus | In progress | Local Chrome TC25/27 scenarios passed. Physical and hosted verification pending. |
+| P8 Stages | Bonus | In progress | TC15/16 local checks passed. Installed PWA check pending. |
+| P9 Analytics and deployment | Bonus | In progress | Scoped counts and tie tests passed. Fresh deployment pending. |
 
 Use Not started, In progress, Blocked or Verified. Mark Verified only after the [phase gate](PHASES.md) passes. Update the current state and append a session entry below.
 
@@ -134,3 +134,25 @@ Login-only password visibility toggle added locally. Typecheck, lint, build and 
 - Public-only shell cache versions change with the build. API requests bypass the worker. Added phone spacing, retry on connection failure, logout lock and cross-tab notifications, session recheck on history restore and export cancellation. No offline lead storage. A downloaded CSV remains on the device.
 - Typecheck, lint, build and 12/12 tests passed including simulated shared logout and restore. At 360×740 in the in-app browser the demo Agent list, entry form, history, dashboard, stale details and meetings had no horizontal overflow. CSV download event fired for two stale rows. A separate copy reused installed dependencies and built, seeded and verified owner/DO/agent login plus rejection after logout. No cloud changes or database migrations.
 - Android installation was previously confirmed. Still verify full-screen launch, shared-device logout, all role layouts and downloaded file on physical Android after release. TC28 requires a fresh Vercel account and isolated Supabase project. Local rehearsal does not replace TC28. Next use the README checks and record device and deployment evidence.
+
+## P6 publication and P7 local implementation
+
+- Published P6 and password visibility on main at 15a0be0. Vercel JS and CSS matched, worker logic matched with a different generated cache ID. Anonymous home and reports returned 401. Physical checks and TC28 still pending.
+- P7 requested locally before remaining device sign-off. Added Agent IndexedDB queue, sync route, SQLite and Supabase migration 005, atomic receipts, duplicate correction and explicit dismissal. Logout warns and retains unsynced entries per account. Cold start needs online authentication.
+- Typecheck, lint, build, 12 tests and separate headless Chrome test passed. Simulated offline/reconnect, logout cancellation, account switch, worker upgrade, lost response, retry and duplicate correction with real IndexedDB. SQLite and PGlite tested. Initial sandbox demo connection timed out. Replacement loopback demo Agent login verified.
+- P7 unpublished. Next verify on a physical device and an isolated hosted project with migration 005 before production rollout. No production database changes.
+
+## P8 and P9 · Local implementation
+
+- Owner stage controls under More. Stable stage keys, editable labels, active flags and open/won/lost classifications. In-use classification changes and deletions blocked. The first active stage must be open. SQLite 006 replaces the legacy label-dependent constraints and preserves records. Supabase 006 updates the API and reporting functions. Supabase 007 adds scoped monthly analytics.
+- Q6 and Q8 proposals applied. Funnel counts distinct leads currently assigned in scope created in the selected IST month, including later progress. Rankings use credited issuance and competition ranks. Both use the whole month independent of detail filters. Added README deployment shortcut and interview notes.
+- Fixed SQL label ambiguity and test nesting. Corrected test fixture expectations for an out-of-team lead and a prior-month lead. Final typecheck, lint, build, 13/13 tests including PGlite, and isolated Chrome offline test passed. Verified local owner, officer and agent login, scoped rankings and owner-only administration. Local demo 4189 uses disposable in-memory data.
+- No production migration, push or deployment. Fresh-account rehearsal needs isolated hosting and database access. Next run the release checklist, including earlier open physical Android and hosted cases. Do not publish the client ahead of migrations 005–007.
+
+## Release access review
+
+- Login accepts anonymous requests and authenticates through Supabase Auth. Logout clears the caller's cookie. Public static assets contain the app shell. Other hosted API routes require a session. Database RPCs check active identities.
+- Home and leads are scoped to the owner, the DO's team or the Agent's own records. Agents can create and update their own leads. Owner can manage leads across teams. DO lead access is read-only. Sync accepts only the authenticated Agent's queue items.
+- Meeting inboxes are private to participants. Targets and team management enforce owner or managing DO scope. Owner manages catalog and stages. User provisioning verifies the caller's role and proposed manager before using the server-only key.
+- Dashboard, analytics, reports and CSV apply server-side role scope. Hosted records and sync receipts persist in Supabase, and the phone queue persists in IndexedDB. SQLite provides local persistence. In-memory databases are test fixtures.
+- Removed the environment-specific cleanup of two verification accounts from migration 003 for fresh installations. Existing installations skip 003. The optional local seed command still provides example fixtures for development.

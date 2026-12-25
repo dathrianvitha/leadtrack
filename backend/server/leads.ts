@@ -2,7 +2,7 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 
 type Row = Record<string, SQLOutputValue>;
 type Send = (status: number, data?: unknown) => void;
-const issue = "Policy Issued";
+
 const query =
   "SELECT l.*,u.name AS assigned FROM leads l JOIN users u ON u.id=l.agent WHERE ";
 function scope(me: Row) {
@@ -19,13 +19,15 @@ export function leads(
   id: number | null,
   send: Send,
   body?: Record<string, unknown>,
+  operation?: string,
 ) {
   const scoped = query + scope(me);
   if (!body && id === null)
     return send(200, {
       rows: db.prepare(scoped + " ORDER BY l.id DESC").all(),
+      config: db.prepare("SELECT * FROM stages ORDER BY position").all(),
       stages: db
-        .prepare("SELECT name FROM stages ORDER BY position")
+        .prepare("SELECT name FROM stages WHERE enabled=1 ORDER BY position")
         .all()
         .map((s) => s.name),
       catalog: db.prepare("SELECT * FROM catalog ORDER BY name").all(),
@@ -43,6 +45,12 @@ export function leads(
         .all(id),
     });
   if (me.role === "do") return send(403);
+  if (operation) {
+    const receipt = db
+      .prepare("SELECT lead FROM sync_receipts WHERE creator=? AND operation=?")
+      .get(me.id, operation);
+    if (receipt) return send(201, { id: receipt.lead });
+  }
   const agent =
     old?.agent ?? (me.role === "agent" ? me.id : Number(body.agent));
   const team = db
@@ -62,8 +70,18 @@ export function leads(
     return fail("Name must contain 1–80 characters.");
   if (!/^\d{10}$/.test(mobile))
     return fail("Mobile must have 10 digits with optional +91.");
-  const stage = old ? field("stage") : "New";
-  if (!db.prepare("SELECT 1 FROM stages WHERE name=?").get(stage))
+  const stage = old
+    ? field("stage")
+    : String(
+        db
+          .prepare(
+            "SELECT name FROM stages WHERE enabled=1 ORDER BY position LIMIT 1",
+          )
+          .get()?.name,
+      );
+  const config = db.prepare("SELECT * FROM stages WHERE name=?").get(stage);
+  const won = config?.category === "won";
+  if (!config || (!config.enabled && stage !== old?.stage))
     return fail("Select a valid stage.");
   const followup = field("followup");
   if (
@@ -78,10 +96,10 @@ export function leads(
       ? Math.round(Number(value) * 100)
       : null;
   const expected = money(field("expected")),
-    actual = stage === issue ? money(field("actual")) : null;
+    actual = won ? money(field("actual")) : null;
   if (expected === null && field("expected"))
     return fail("Check expected annual premium.");
-  if (stage === issue && actual === null)
+  if (won && actual === null)
     return fail("Enter actual annual premium with up to two decimal places.");
   const product = Number(body.product || 0),
     source = Number(body.source || 0);
@@ -101,7 +119,7 @@ export function leads(
       return fail("Choose a valid " + key + ".");
   }
   const now = Date.now();
-  const issued = stage === issue ? (old?.issued ?? now) : null;
+  const issued = won ? (old?.issued ?? now) : null;
   const values = [
     name,
     mobile,
@@ -155,7 +173,14 @@ export function leads(
     if (!old || stage !== old.stage)
       event(
         old ? "Stage changed" : "Lead created",
-        old ? old.stage + " → " + stage : stage,
+        String(
+          old
+            ? db.prepare("SELECT label FROM stages WHERE name=?").get(old.stage)
+                ?.label +
+                " → " +
+                config.label
+            : config.label,
+        ),
         true,
       );
     else if (actual !== old.actual)
@@ -164,6 +189,10 @@ export function leads(
       event("Follow-up", followup || "Cleared");
     if (field("note")) event("Note", field("note"));
     if (body.visit === true) event("Visit", "Visit logged");
+    if (operation)
+      db.prepare(
+        "INSERT INTO sync_receipts(creator,operation,lead) VALUES(?,?,?)",
+      ).run(me.id, operation, id);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");

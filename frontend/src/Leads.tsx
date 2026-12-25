@@ -1,3 +1,4 @@
+import type { Outbox, Pending } from "./outbox";
 import { Icon } from "./Art";
 import { useState, useEffect, type FormEvent } from "react";
 type Lead = {
@@ -17,6 +18,7 @@ type Lead = {
   revision: number;
 };
 type List = {
+  config?: import("./Stages").Stage[];
   rows: Lead[];
   stages: string[];
   catalog: { id: number; name: string; kind: string; archived: number }[];
@@ -32,12 +34,16 @@ type Entry = {
 type Detail = { lead: Lead; history: Entry[] };
 const rupees = (v?: number | null) => (v == null ? "" : (v / 100).toFixed(2));
 export function Leads({
+  queue,
   role,
   agents,
 }: {
+  queue: Outbox;
   role: string;
   agents: { id: number; name: string; email: string }[];
 }) {
+  const [editing, edit] = useState<Pending>();
+
   const [list, setList] = useState<List>();
   const [view, setView] = useState<Detail | "new" | null>(null);
   const [stage, setStage] = useState("New");
@@ -45,7 +51,14 @@ export function Leads({
   const [busy, setBusy] = useState(false);
   const readOnly = role === "do";
   const lead = view && view !== "new" ? view.lead : undefined;
+  const draft = view === "new" ? editing?.fields : undefined;
   async function load(id?: number, body?: object) {
+    if (!id && !body && !queue.online && role === "agent") {
+      edit(undefined);
+      setView(null);
+      setError("");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -86,19 +99,58 @@ export function Leads({
     }
   }
   useEffect(() => {
-    load();
-  }, []);
+    if (!view) load();
+  }, [queue.revision, queue.online]);
+  const available =
+    list ??
+    (role === "agent" &&
+    (!queue.online || error || view === "new" || queue.rows.length)
+      ? { rows: [], catalog: [], stages: ["New"] }
+      : undefined);
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (!lead && role === "agent" && queue.enabled) {
+      const fields = Object.fromEntries(
+        Array.from(data, ([key, value]) => [key, String(value)]),
+      );
+      if (
+        !fields.name.trim() ||
+        !/^([+]91)?[0-9]{10}$/.test(fields.mobile.replace(/[ -]/g, ""))
+      ) {
+        setError("Check name and enter 10 mobile digits with optional +91.");
+        return;
+      }
+      setBusy(true);
+      queue
+        .enqueue(
+          { ...fields, visitFlag: data.has("visit") ? "yes" : "no" },
+          editing,
+        )
+        .then(() => {
+          edit(undefined);
+          setView(null);
+          setError("");
+        })
+        .catch(() =>
+          setError(
+            "Not saved. Check available device storage or reopen the pending lead.",
+          ),
+        )
+        .finally(() => setBusy(false));
+      return;
+    }
     load(lead?.id, {
       ...Object.fromEntries(data),
       visit: data.has("visit"),
       revision: lead?.revision,
     });
   }
+  const info = (key: string) => list?.config?.find((s) => s.name === key);
+  const won = (key: string) =>
+    info(key)?.category === "won" || (!info(key) && key === "Policy Issued");
   const warning = error && <p role="alert">{error}</p>;
-  if (!list)
+  if (!available)
     return (
       <section>
         {warning || "Loading leads…"}
@@ -109,13 +161,18 @@ export function Leads({
     return (
       <section>
         <div className="leadbar">
-          <h2>Leads · {list.rows.length}</h2>
+          <h2>Leads · {available.rows.length}</h2>
           {!readOnly && (
             <button
-              disabled={busy || (role === "owner" && !agents.length)}
+              disabled={
+                busy ||
+                (role === "owner" && !agents.length) ||
+                (role === "agent" && !queue.enabled && !queue.online)
+              }
               onClick={() => {
                 setError("");
-                setStage("New");
+                setStage(list?.stages[0] ?? "New");
+                edit(undefined);
                 setView("new");
               }}
             >
@@ -124,15 +181,50 @@ export function Leads({
           )}
         </div>
         {warning}
-        {!list.rows.length && (
-          <p>
-            {role === "owner" && !agents.length
-              ? "Create an agent in Team first."
-              : "No leads yet."}
-          </p>
+        {!list && queue.online && error && (
+          <button onClick={() => load()}>Retry</button>
+        )}
+        {queue.rows.map((row) => (
+          <article key={row.operation} className="pendingLead">
+            <strong>{row.fields.name}</strong>
+            <p>
+              {row.problem
+                ? "Needs attention · " + row.problem
+                : "Pending sync"}
+            </p>
+            {row.problem && (
+              <>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    edit(row);
+                    setStage(list?.stages[0] ?? "New");
+                    setError("");
+                    setView("new");
+                  }}
+                >
+                  Correct lead
+                </button>
+                <button className="light" onClick={() => queue.dismiss(row)}>
+                  Discard
+                </button>
+              </>
+            )}
+          </article>
+        ))}
+        {!list ? (
+          <p>Reconnect to load your existing leads.</p>
+        ) : (
+          !available.rows.length && (
+            <p>
+              {role === "owner" && !agents.length
+                ? "Create an agent in Team first."
+                : "No leads yet."}
+            </p>
+          )
         )}
         <div className="leadCards">
-          {list.rows.map((l) => (
+          {available.rows.map((l) => (
             <article key={l.id} className="prospect">
               <div className="customer">
                 <span className="initials" aria-hidden="true">
@@ -149,7 +241,7 @@ export function Leads({
                   <p>{l.area || l.mobile}</p>
                 </div>
                 <em className="stageTag" data-status={l.stage}>
-                  {l.stage}
+                  {info(l.stage)?.label ?? l.stage}
                 </em>
               </div>
               <dl>
@@ -205,7 +297,7 @@ export function Leads({
       </button>
       <div className="grid leadgrid">
         <section>
-          <h2>{lead?.name || "Add lead"}</h2>
+          <h2>{lead?.name || (editing ? "Correct lead" : "Add lead")}</h2>
           {lead && <p>Agent · {lead.assigned}</p>}
           <form key={lead?.revision ?? 0} onSubmit={save}>
             <fieldset disabled={readOnly || busy}>
@@ -228,7 +320,7 @@ export function Leads({
                   name="name"
                   maxLength={80}
                   required
-                  defaultValue={lead?.name}
+                  defaultValue={lead?.name ?? draft?.name}
                 />
               </label>
               <label>
@@ -239,27 +331,31 @@ export function Leads({
                   required
                   maxLength={24}
                   placeholder="10 digits, optional +91"
-                  defaultValue={lead?.mobile}
+                  defaultValue={lead?.mobile ?? draft?.mobile}
                 />
               </label>
               <label>
                 Area
-                <input name="area" maxLength={100} defaultValue={lead?.area} />
+                <input
+                  name="area"
+                  maxLength={100}
+                  defaultValue={lead?.area ?? draft?.area}
+                />
               </label>
               <label>
                 Occupation
                 <input
                   name="occupation"
                   maxLength={100}
-                  defaultValue={lead?.occupation}
+                  defaultValue={lead?.occupation ?? draft?.occupation}
                 />
               </label>
               {(["product", "source"] as const).map((k) => (
                 <label key={k}>
                   {k === "product" ? "Product interest" : "Source"}
-                  <select name={k} defaultValue={lead?.[k] ?? ""}>
+                  <select name={k} defaultValue={lead?.[k] ?? draft?.[k] ?? ""}>
                     <option value="">Unspecified</option>
-                    {list.catalog
+                    {available.catalog
                       .filter(
                         (c) =>
                           c.kind.toLowerCase() === k &&
@@ -280,7 +376,7 @@ export function Leads({
                   type="number"
                   min="0"
                   step="0.01"
-                  defaultValue={rupees(lead?.expected)}
+                  defaultValue={draft?.expected ?? rupees(lead?.expected)}
                 />
               </label>
               <label>
@@ -291,12 +387,19 @@ export function Leads({
                   value={stage}
                   onChange={(e) => setStage(e.target.value)}
                 >
-                  {list.stages.map((s) => (
-                    <option key={s}>{s}</option>
+                  {Array.from(
+                    new Set([
+                      ...available.stages,
+                      ...(lead ? [lead.stage] : []),
+                    ]),
+                  ).map((s) => (
+                    <option key={s} value={s}>
+                      {info(s)?.label ?? s}
+                    </option>
                   ))}
                 </select>
               </label>
-              {stage === "Policy Issued" ? (
+              {won(stage) ? (
                 <label>
                   Actual annual premium (₹) *
                   <input
@@ -309,7 +412,8 @@ export function Leads({
                   />
                 </label>
               ) : (
-                lead?.stage === "Policy Issued" && (
+                lead &&
+                won(lead.stage) && (
                   <p>
                     Saving will reverse issuance. The original amount stays in
                     history.
@@ -321,17 +425,27 @@ export function Leads({
                 <input
                   type="date"
                   name="followup"
-                  defaultValue={lead?.followup}
+                  defaultValue={lead?.followup ?? draft?.followup}
                 />
               </label>
               {!readOnly && (
                 <>
                   <label>
                     Add a note
-                    <textarea name="note" maxLength={1000} rows={3} />
+                    <textarea
+                      defaultValue={draft?.note}
+                      name="note"
+                      maxLength={1000}
+                      rows={3}
+                    />
                   </label>
                   <label>
-                    <input type="checkbox" name="visit" /> Log a visit now
+                    <input
+                      defaultChecked={draft?.visitFlag === "yes"}
+                      type="checkbox"
+                      name="visit"
+                    />{" "}
+                    Log a visit now
                   </label>
                 </>
               )}
@@ -339,7 +453,13 @@ export function Leads({
             {warning}
             {!readOnly && (
               <button disabled={busy}>
-                {busy ? "Saving…" : lead ? "Save changes" : "Save lead"}
+                {busy
+                  ? "Saving…"
+                  : lead
+                    ? "Save changes"
+                    : role === "agent" && queue.enabled && !queue.online
+                      ? "Save on device"
+                      : "Save lead"}
               </button>
             )}
           </form>

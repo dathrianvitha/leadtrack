@@ -111,20 +111,21 @@ test("Role homes, generic login error and sign out", async (t) => {
       const links = more.querySelectorAll("button");
       assert.deepEqual(
         Array.from(links, (b) => b.textContent),
-        ["Products", "Sources"],
+        ["Products", "Sources", "Stages"],
       );
       for (const link of links) {
         link.click();
         for (
           let i = 0;
           i < 50 &&
-          doc.querySelector("main h2")?.textContent !== link.textContent;
+          doc.querySelector("main h2")?.textContent !==
+            (link.textContent === "Stages" ? "Lead stages" : link.textContent);
           i++
         )
           await new Promise((resolve) => setTimeout(resolve, 10));
         assert.equal(
           doc.querySelector("main h2")?.textContent,
-          link.textContent,
+          link.textContent === "Stages" ? "Lead stages" : link.textContent,
         );
       }
       doc.querySelector<HTMLButtonElement>("nav > button")!.click();

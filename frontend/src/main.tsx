@@ -1,3 +1,5 @@
+import { Stages } from "./Stages";
+import { useOutbox } from "./outbox";
 import { Management, Meetings } from "./Workflow";
 import { Dashboard } from "./Dashboard";
 import { Leads } from "./Leads";
@@ -229,6 +231,7 @@ function Workspace() {
 function App({ logout }: { logout: () => void }) {
   const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
+  const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState("Team");
   const [role, setRole] = useState("agent");
@@ -238,10 +241,26 @@ function App({ logout }: { logout: () => void }) {
     setHome(r.ok ? await r.json() : null);
   }
   useEffect(() => {
+    let active = true;
+    function reconnect() {
+      if (active)
+        load()
+          .then(() => {
+            window.removeEventListener("online", reconnect);
+            setNotice("");
+          })
+          .catch(() => {});
+    }
     load().catch(() => {
+      if (!active) return;
+      window.addEventListener("online", reconnect);
       setHome(null);
       setNotice("Reconnect to access your workspace.");
     });
+    return () => {
+      active = false;
+      window.removeEventListener("online", reconnect);
+    };
   }, []);
   async function save(action: string, body: object, form?: HTMLFormElement) {
     setBusy(true);
@@ -385,7 +404,11 @@ function App({ logout }: { logout: () => void }) {
     <>
       <header>
         {brand}
-        <button className="light logout" disabled={busy} onClick={logout}>
+        <button
+          className="light logout"
+          disabled={busy}
+          onClick={() => queue.signOut(logout)}
+        >
           <Icon name="exit" />
           Sign out
         </button>
@@ -398,12 +421,14 @@ function App({ logout }: { logout: () => void }) {
                   <Icon name="More" />
                   More
                 </summary>
-                {["Products", "Sources"].map(link)}
+                {["Products", "Sources", "Stages"].map(link)}
               </details>
               <button
                 className={
                   "moreNav " +
-                  (["Products", "Sources"].includes(current) ? "" : "light")
+                  (["Products", "Sources", "Stages"].includes(current)
+                    ? ""
+                    : "light")
                 }
                 popoverTarget="catalogMenu"
               >
@@ -411,7 +436,7 @@ function App({ logout }: { logout: () => void }) {
                 More
               </button>
               <div id="catalogMenu" popover="auto">
-                {["Products", "Sources"].map(link)}
+                {["Products", "Sources", "Stages"].map(link)}
               </div>
             </>
           )}
@@ -432,13 +457,52 @@ function App({ logout }: { logout: () => void }) {
           <p>{me.email}</p>
         </div>
         {message}
-        {tab === "Meetings" ? (
+        {me.role === "agent" &&
+          (!queue.online ||
+            queue.rows.length > 0 ||
+            queue.message ||
+            !queue.enabled) && (
+            <section className="syncPanel">
+              <div role="status">
+                <strong>
+                  {queue.online ? "Online" : "Offline"} ·{" "}
+                  {queue.running ? "Syncing…" : queue.rows.length + " pending"}
+                </strong>
+                <p>
+                  {queue.enabled
+                    ? queue.message
+                    : "Offline saving unavailable on this device."}
+                </p>
+              </div>
+              {queue.rows.length > 0 && !queue.paused && (
+                <button
+                  className="light"
+                  disabled={queue.running || !queue.online}
+                  onClick={queue.retry}
+                >
+                  Sync now
+                </button>
+              )}
+              {queue.paused && (
+                <button onClick={() => window.location.reload()}>
+                  Check session
+                </button>
+              )}
+              {queue.rows.some((r) => r.problem) && (
+                <p>Needs attention · Open Leads to review.</p>
+              )}
+            </section>
+          )}
+        {owner && tab === "Stages" ? (
+          <Stages />
+        ) : tab === "Meetings" ? (
           <Meetings agent={me.role === "agent"} />
         ) : tab === "Dashboard" ? (
           <Dashboard key={me.id} agent={me.role === "agent"} />
         ) : me.role === "agent" || tab === "Leads" ? (
           <Leads
             key={me.id}
+            queue={queue}
             role={me.role}
             agents={users.filter((u) => u.active && u.role === "agent")}
           />

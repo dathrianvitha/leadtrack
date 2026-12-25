@@ -1,3 +1,4 @@
+import { stages } from "./stages.ts";
 import { localReport } from "./reportQuery.ts";
 import { workflow } from "./workflow.ts";
 import { dashboard, setTarget } from "./dashboard.ts";
@@ -63,9 +64,18 @@ export function app(db: ReturnType<typeof open>) {
         .get(token, Date.now());
       if (req.method === "GET") {
         if (!me) return send(401);
+        if (path?.startsWith("/api/analytics/"))
+          return dashboard(
+            db,
+            me,
+            path.slice("/api/analytics/".length),
+            send,
+            true,
+          );
         if (path?.startsWith("/api/dashboard/"))
           return dashboard(db, me, path.slice("/api/dashboard/".length), send);
         if (path === "/api/meetings") return workflow(db, me, false, send);
+        if (path === "/api/stages") return stages(db, me.role, send);
         if (leadRoute) return leads(db, me, leadId, send);
         if (path === "/admin" && me.role === "agent") return send(403);
         if (path !== "/api/home" && path !== "/admin") return send(404);
@@ -145,8 +155,19 @@ export function app(db: ReturnType<typeof open>) {
         return send(401);
       if (me && (path === "/api/team" || path === "/api/meetings") && b)
         return workflow(db, me, path === "/api/team", send, b);
+      if (me && path === "/api/stages") return stages(db, me.role, send, b);
       if (me && path === "/api/reports")
         return send(200, localReport(db, me, b));
+      if (path === "/api/sync") {
+        if (!me) return send(401);
+        if (me.role !== "agent" || me.id !== b?.creator) return send(403);
+        if (
+          typeof b.operation !== "string" ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(b.operation)
+        )
+          return send(400);
+        return leads(db, me, null, send, b, b.operation);
+      }
       if (leadRoute && me) return leads(db, me, leadId, send, b);
       if (!me || me.role === "agent") return send(403);
       if (path === "/api/targets") return setTarget(db, me, b, send);

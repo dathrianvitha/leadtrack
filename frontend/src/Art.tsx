@@ -9,6 +9,7 @@ const paths: Record<string, string> = {
   Leads: "M5 3h15v18H5z M3 7h3 M3 12h3 M3 17h3 M10 8h6 M10 12h6 M10 16h3",
   Meetings: "M3 5h18v16H3z M7 3v5 M17 3v5 M3 11h18 M8 16l2 2 5-5",
   Products: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 4.5l9 5",
+  Stages: "M3 5h18M3 12h13M3 19h8",
   Sources: "M3 4h18l-7 9v6l-4 2v-8z",
   premium: "M6 4h13M6 9h13M7 4h4a5 5 0 0 1 0 10H7l8 7",
   policies: "M12 2l9 4v5q0 7-9 11-9-4-9-11V6z M8 11l3 3 5-5",
