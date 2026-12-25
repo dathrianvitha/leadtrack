@@ -179,3 +179,7 @@ Typecheck, lint, build and all 13 release tests passed. Chrome covered Agent Das
 ## Role-specific loading animations
 
 The initial workspace logo, card shimmers, DO progress ring and Agent cloud use request and sync states. Navigation stays mounted across tab loads. Reduced-motion settings disable these effects. Team counts refresh on returning to the owner Team page. Typecheck, lint, build and 14 tests passed. Updated a UI test to allow the unread meeting badge. Headless Chrome verified the sync cloud, no page overflow and completed tick with a 390×844 window. Physical phone review remains open.
+
+## Success feedback
+
+Added a temporary saved-lead check, won-stage sparkle after a successful transition, mobile tab scale, completed target ring and accepted meeting icon. Motion requires no-preference. Typecheck, lint, build, 14 tests and phone-sized Chrome passed. Expanded UI assertions for completed targets and checked the save tick in Chrome with reduced motion requested. Physical Android review pending.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigation } from "./navigation";
 import { LoadingRing, Shimmer } from "./Loading";
+import { CompletedTarget } from "./Success";
 import { Icon } from "./Art";
 const metrics = [
   ["leads", "added", "Leads added"],
@@ -438,7 +439,12 @@ export function Dashboard({
                     <footer>
                       Target {missing ? "—" : format(target, key === "premium")}
                     </footer>
-                    <em>{pct === null ? "—" : pct + "%"}</em>
+                    <em>
+                      {!missing && target > 0 && actual >= target && (
+                        <CompletedTarget />
+                      )}
+                      {pct === null ? "—" : pct + "%"}
+                    </em>
                   </div>
                 </article>
               );

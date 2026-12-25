@@ -173,6 +173,7 @@ test("Role homes, generic login error and sign out", async (t) => {
         await wait("Accept");
         clickText("Accept");
         await wait("Accepted");
+        assert.ok(doc.querySelector(".acceptedCalendar svg"));
       } else {
         clickText("Dashboard");
         await wait("Agent breakdown");
@@ -188,7 +189,7 @@ test("Role homes, generic login error and sign out", async (t) => {
         for (const key of ["leads", "meetings", "policies", "premium"])
           doc.querySelector<HTMLInputElement>(
             "input[name=" + key + "]",
-          )!.value = key === "policies" ? "4" : "0";
+          )!.value = key === "policies" ? "4" : key === "leads" ? "1" : "0";
         clickText("Save targets");
         await wait("Edit targets");
       }
@@ -227,6 +228,10 @@ test("Role homes, generic login error and sign out", async (t) => {
       input("visit").click();
       click("Save lead");
       await wait("Visit logged");
+      assert.equal(
+        doc.querySelector(".saveSuccess")?.textContent,
+        "Lead saved",
+      );
       const stage = doc.querySelector(
         "select[name=stage]",
       ) as HTMLSelectElement;
@@ -236,6 +241,7 @@ test("Role homes, generic login error and sign out", async (t) => {
       input("actual").value = "123.45";
       click("Save changes");
       await wait("New → Policy Issued");
+      assert.ok(doc.querySelector(".saveSuccess .policyStars"));
       click("← All leads");
       await wait("+ Add lead");
       assert.ok(doc.body.textContent?.includes("Demo customer"));
@@ -251,6 +257,7 @@ test("Role homes, generic login error and sign out", async (t) => {
       await wait("Save changes");
       click("Dashboard");
       await wait("25%");
+      assert.equal(doc.querySelectorAll(".completedTarget").length, 1);
       await wait("₹123.45");
       w.history.back();
       await wait("Save changes");

@@ -1,0 +1,139 @@
+.saveSuccess {
+  position: fixed;
+  z-index: 15;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 64px);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  padding: 12px 18px;
+  border: 1px solid #b6e5ce;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #0c6247;
+  background: linear-gradient(#fff, #e6f8ed);
+  box-shadow:
+    inset 0 1px white,
+    0 5px 18px #123e3030;
+}
+.saveSuccess svg {
+  flex: none;
+}
+.completedTarget {
+  color: #138558;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.badge .acceptedCalendar {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+@media (max-width: 900px) {
+  .saveSuccess {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .saveSuccess path,
+  .completedTarget circle:last-of-type {
+    stroke-dasharray: 1;
+    animation: successStroke 0.38s ease-out both;
+  }
+  .completedTarget circle:last-of-type {
+    animation-duration: 0.72s;
+  }
+  @keyframes successStroke {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .policyStars {
+    position: absolute;
+    inset: 0;
+  }
+  .policyStars i {
+    position: absolute;
+    width: 13px;
+    aspect-ratio: 1;
+    background: #e4a41a;
+    clip-path: polygon(
+      50% 0%,
+      63% 36%,
+      100% 50%,
+      63% 64%,
+      50% 100%,
+      37% 64%,
+      0% 50%,
+      37% 36%
+    );
+    animation: policyTwinkle 0.68s ease-out both;
+  }
+  .policyStars i:first-child {
+    left: 4px;
+    top: -8px;
+  }
+  .policyStars i:nth-child(2) {
+    right: -7px;
+    top: 3px;
+    animation-delay: 0.12s;
+  }
+  .policyStars i:nth-child(3) {
+    left: -8px;
+    bottom: 4px;
+    animation-delay: 0.22s;
+    background: #39b98b;
+    width: 10px;
+  }
+  .policyStars i:last-child {
+    right: 16px;
+    bottom: -9px;
+    animation-delay: 0.28s;
+    width: 10px;
+  }
+  @keyframes policyTwinkle {
+    0% {
+      transform: scale(0.15) rotate(-30deg);
+      opacity: 0;
+    }
+    38% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0.4) rotate(30deg);
+      opacity: 0;
+    }
+  }
+  .acceptedCalendar {
+    animation: calendarTick 0.34s ease-out;
+  }
+  @keyframes calendarTick {
+    from {
+      transform: scale(0.78);
+      opacity: 0.45;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  header nav > button svg {
+    transition: transform 0.2s ease-out;
+  }
+  header nav > button[aria-current="page"] svg,
+  header nav > button.moreNav:not(.light) svg {
+    transform: scale(1.12);
+  }
+}

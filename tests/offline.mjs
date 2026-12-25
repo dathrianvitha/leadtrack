@@ -73,8 +73,21 @@ async function exercise() {
       await wait("Add lead");
       await add();
       await wait("Pending sync");
-      const cloud=document.querySelector(".syncCloud");
-      if(!cloud || !cloud.getClientRects().length || document.documentElement.scrollWidth>document.documentElement.clientWidth)throw Error("Offline indicator layout failed");
+      const saved = document.querySelector(".saveSuccess path");
+      if (!saved) throw Error("Missing local save checkmark");
+      if (
+        matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        getComputedStyle(saved).animationName !== "none"
+      )
+        throw Error("Reduced motion failed");
+      const cloud = document.querySelector(".syncCloud");
+      if (
+        !cloud ||
+        !cloud.getClientRects().length ||
+        document.documentElement.scrollWidth >
+          document.documentElement.clientWidth
+      )
+        throw Error("Offline indicator layout failed");
       await click("Sign out");
       if (!document.querySelector("dialog:modal"))
         throw Error("Missing sign out dialog");
@@ -220,6 +233,7 @@ const browser = spawn(
   process.env.CHROME_PATH,
   [
     "--headless",
+    "--force-prefers-reduced-motion",
     "--window-size=390,844",
     "--disable-background-networking",
     "--no-first-run",

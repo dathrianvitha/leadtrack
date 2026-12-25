@@ -3,6 +3,8 @@ import {
   useNavigation,
   useWorkspaceNavigation,
 } from "./navigation";
+import { useCallback } from "react";
+import { Success } from "./Success";
 import { Stages } from "./Stages";
 import { useOutbox } from "./outbox";
 import { useMeetingBadge } from "./MeetingBadge";
@@ -254,6 +256,14 @@ function App({ logout }: { logout: () => void }) {
   const [home, setHome] = useState<Home | null>();
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
   const meetingsBadge = useMeetingBadge(home?.me.id);
+  const clearSuccess = useCallback(() => showSuccess(null), []);
+  const [success, showSuccess] = useState<{
+    label: string;
+    policy: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (queue.revision > 0) showSuccess({ label: "Lead saved", policy: false });
+  }, [queue.revision]);
   const [notice, setNotice] = useState("");
   const navigation = useWorkspaceNavigation(
     home?.me.id,
@@ -553,6 +563,14 @@ function App({ logout }: { logout: () => void }) {
             <p>{me.email}</p>
           </div>
           {message}
+          {success && (
+            <Success
+              key={success.label + queue.revision}
+              label={success.label}
+              policy={success.policy}
+              clear={clearSuccess}
+            />
+          )}
           {me.role === "agent" &&
             (!queue.online ||
               queue.rows.length > 0 ||
@@ -617,6 +635,7 @@ function App({ logout }: { logout: () => void }) {
             />
           ) : me.role === "agent" || tab === "Leads" ? (
             <Leads
+              onSuccess={(label, policy) => showSuccess({ label, policy })}
               key={me.id + "-" + navigation.restore}
               queue={queue}
               role={me.role}

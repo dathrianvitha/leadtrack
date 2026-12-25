@@ -36,10 +36,12 @@ type Entry = {
 type Detail = { lead: Lead; history: Entry[] };
 const rupees = (v?: number | null) => (v == null ? "" : (v / 100).toFixed(2));
 export function Leads({
+  onSuccess,
   queue,
   role,
   agents,
 }: {
+  onSuccess: (label: string, policy: boolean) => void;
   queue: Outbox;
   role: string;
   agents: { id: number; name: string; email: string }[];
@@ -88,6 +90,9 @@ export function Leads({
       if (body) {
         id = (await fetchData(endpoint + (id ? "/" + id : ""), body)).id;
         nav.update({ lead: id, correction: undefined });
+        if (!lead) onSuccess("Lead saved", false);
+        else if (!won(lead.stage) && won(stage))
+          onSuccess(info(stage)?.label ?? stage, true);
       }
       if (id) {
         const detail: Detail = await fetchData(endpoint + "/" + id);
@@ -146,6 +151,7 @@ export function Leads({
         )
         .then(() => {
           edit(undefined);
+          if (!queue.online) onSuccess("Lead saved on device", false);
           delete form.dataset.dirty;
           nav.update({ lead: undefined, correction: undefined });
           nav.back();

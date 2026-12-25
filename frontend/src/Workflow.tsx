@@ -1,3 +1,4 @@
+import { Icon } from "./Art";
 import { Shimmer } from "./Loading";
 import { meetingBadge } from "./MeetingBadge";
 import { useEffect, useState, type FormEvent } from "react";
@@ -243,6 +244,11 @@ export function Meetings({
           <b>
             {m.title}{" "}
             <em className="badge" data-status={m.status}>
+              {m.status === "Accepted" && (
+                <span className="acceptedCalendar">
+                  <Icon name="Meetings" />
+                </span>
+              )}
               {m.status}
             </em>
           </b>
