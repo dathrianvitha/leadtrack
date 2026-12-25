@@ -19,7 +19,7 @@
     "start": "node --env-file-if-exists=.env backend/server/start.ts",
     "seed": "node --env-file-if-exists=.env backend/server/setup.ts --seed",
     "owner": "node --env-file-if-exists=.env backend/server/setup.ts",
-    "test": "npm run build && node --test tests/app.ts tests/ui.ts tests/cloud.ts tests/pwa.ts",
+    "test": "npm run build && node --test tests/app.ts tests/ui.ts tests/cloud.ts tests/pwa.ts tests/recovery.ts",
     "lint": "eslint frontend/src backend api tests",
     "typecheck": "tsc"
   },

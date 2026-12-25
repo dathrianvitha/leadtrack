@@ -1,3 +1,4 @@
+import { PasswordRecovery, recoveryToken } from "./PasswordRecovery";
 import {
   Navigation,
   useNavigation,
@@ -252,6 +253,7 @@ function Workspace() {
 }
 function App({ logout }: { logout: () => void }) {
   const signOutDialog = useRef<HTMLDialogElement>(null);
+  const [recover, setRecover] = useState(recoveryToken !== null);
   const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
@@ -396,6 +398,23 @@ function App({ logout }: { logout: () => void }) {
   );
   if (home === undefined || (!home && busy && refreshing))
     return <WorkspaceLoader />;
+  if (recover)
+    return (
+      <main className="login">
+        <section>
+          {brand}
+          <PasswordRecovery
+            token={recoveryToken ?? undefined}
+            back={() =>
+              recoveryToken !== null ? location.reload() : setRecover(false)
+            }
+          />
+        </section>
+        <aside aria-hidden="true">
+          <Landscape />
+        </aside>
+      </main>
+    );
   if (!home)
     return (
       <main className="login">
@@ -410,6 +429,13 @@ function App({ logout }: { logout: () => void }) {
             {credentials}
             <button type="submit" disabled={busy}>
               Sign in →
+            </button>
+            <button
+              type="button"
+              className="light"
+              onClick={() => setRecover(true)}
+            >
+              Forgot password?
             </button>
             {message}
             {notice === "Reconnect to access your workspace." && (

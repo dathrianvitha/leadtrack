@@ -46,6 +46,15 @@ Use the root README for setup and docs/PROGRESS.md for release evidence.
 3. Confirm owner-only More → Stages, reorder and archive an unused stage, block deletion of a used one, rename a won stage and compare history and current reports. Reopen Leads in the installed PWA to refresh its stage list.
 4. Run TC01–28 with fictional fixtures. Compare monthly funnel counts and ranking ties across both teams. Check physical Android install, pending upgrade, reconnect, sign-out/back, CSV and screen sizes. Record evidence without secrets.
 
+## Password recovery setup
+
+Set the Supabase Auth Site URL to the hosted app origin. In the Reset password email template, use the following link.
+
+
+    <a href="{{ .SiteURL }}/#reset={{ .TokenHash }}">Reset your LeadTrack password</a>
+
+Configure Auth SMTP for delivery to workspace users. Verify with an authorized test inbox before launch. Open the link on mobile, set and confirm a new password, sign in, and verify that the same link cannot reset the password again. The hosted backend uses Supabase Auth for recovery. The local SQLite server does not send recovery emails.
+
 ## Meeting notification badges
 
 Apply backend/supabase/migrations/008_meeting_notifications.sql after 007. Verify Agent requests sent to a DO and to the owner separately. Accept one and reschedule the other. Only the intended participant should see the count. Open Meetings and confirm clearing on another device after its next refresh.

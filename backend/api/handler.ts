@@ -63,6 +63,38 @@ export default async function handler(
         JSON.stringify(body).length > 16384)
     )
       return send(400);
+    if (post && route === "forgot-password") {
+      const email = typeof body.email === "string" ? body.email.trim() : "";
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return send(400);
+      const client = createClient(url, key, options);
+      const { error } = await client.auth.resetPasswordForEmail(email);
+      // Keep recipient-specific responses indistinguishable.
+      if (error && (!error.status || error.status >= 500)) return send(503);
+      return send(202);
+    }
+    if (post && route === "reset-password") {
+      const { tokenHash, password } = body;
+      if (
+        typeof tokenHash !== "string" ||
+        !/^[A-Za-z0-9_-]{20,256}$/.test(tokenHash) ||
+        typeof password !== "string" ||
+        password.length < 12 ||
+        password.length > 128
+      )
+        return send(400);
+      const client = createClient(url, key, options);
+      const { data, error } = await client.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "recovery",
+      });
+      if (error || !data.session) return send(400);
+      // Use the user-scoped recovery session, never the service key.
+      const updated = await client.auth.updateUser({ password });
+      if (updated.error) return send(400);
+      cookie("", 0);
+      return send(200);
+    }
     if (post && route === "logout") {
       cookie("", 0);
       return send(200);

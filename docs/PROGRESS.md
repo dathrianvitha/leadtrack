@@ -159,6 +159,10 @@ Login-only password visibility toggle added locally. Typecheck, lint, build and 
 
 Production schema verified through 004 before rollout. Applied 005–007 in one transaction and verified the receipt table, stage classification column, analytics RPC and receipt RLS.
 
+## Password recovery
+
+Added a shared Forgot password link and a Supabase-backed password reset form. The response does not disclose whether an email exists. The reset link uses a recovery token, removed from the address bar before submission. SMTP, the recovery email template and an end-to-end inbox check are pending for production.
+
 ## Meeting notification badges
 
 Added persistent unread request and response notifications for the meeting participants. Badge updates poll every 15 seconds and refresh on focus or reconnect. Opening the inbox acknowledges the notification IDs fetched before loading it. Existing meetings do not generate new notifications. Hosted rollout needs migration 008 before deploying the client.
@@ -183,3 +187,12 @@ The initial workspace logo, card shimmers, DO progress ring and Agent cloud use 
 ## Success feedback
 
 Added a temporary saved-lead check, won-stage sparkle after a successful transition, mobile tab scale, completed target ring and accepted meeting icon. Motion requires no-preference. Typecheck, lint, build, 14 tests and phone-sized Chrome passed. Expanded UI assertions for completed targets and checked the save tick in Chrome with reduced motion requested. Physical Android review pending.
+
+### Local animation verification
+
+Ran the built app twice in headless Chrome at 390×844 with temporary SQLite data, simulated network changes and delayed fetches. Observed logo, admin dashboard and team shimmer, DO ring, Agent waiting/sending arrows and sync tick, save stroke, policy sparkle, completed target stroke, 1.12 navigation scale and acceptance tick. With reduced motion the same flow finished without animation starts or navigation scaling. Physical phone review remains separate.
+
+### Recovery preflight
+
+Added a temporary-unavailability response for recovery provider outages and displayed the password length requirement. Typecheck, lint, build and all 16 automated tests passed. Local HTTP checks exercised the hosted handler and Supabase SDK against an isolated simulated Auth service, including origin rejection, short passwords, user-scoped update, cookie clearing and rejected replay. No live mail or cloud changes. Next confirm SMTP and the recovery template, then verify delivery, sign-in and one-time use with an authorized hosted test inbox.
+Release recheck initially failed in the workspace loader test before its request started. The test now awaits and consumes each request. Typecheck, lint, build and all 16 tests passed on rerun. Site URL save reported by user. Verify production reset routing before enabling the new template and checking a real inbox.

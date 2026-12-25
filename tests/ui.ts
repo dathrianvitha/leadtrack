@@ -438,6 +438,18 @@ test("Workspace and role loaders follow requests without hiding navigation", asy
     t.after(() => w.close());
     const doc = w.document;
     const pending = new Map<string, (r: Response) => void>();
+    async function respond(path: string, response: Response) {
+      for (let i = 0; i < 100; i++) {
+        const resolve = pending.get(path);
+        if (resolve) {
+          pending.delete(path);
+          resolve(response);
+          return;
+        }
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      assert.fail("Missing request " + path);
+    }
     w.fetch = async (path) => {
       if (path === "/api/home" || path === "/api/reports")
         return new Promise<Response>((resolve) => pending.set(path, resolve));
@@ -460,7 +472,7 @@ test("Workspace and role loaders follow requests without hiding navigation", asy
     }
     w.eval(readFileSync("dist/main.js", "utf8"));
     await wait(".workspaceLoader");
-    pending.get("/api/home")!(home());
+    await respond("/api/home", home());
     await wait("header nav");
     const nav = doc.querySelector("header nav")!;
     const click = (text: string) =>
@@ -472,15 +484,66 @@ test("Workspace and role loaders follow requests without hiding navigation", asy
     await wait(loader);
     assert.equal(doc.querySelector("header nav"), nav);
     assert.equal(doc.querySelector(".workspaceLoader"), null);
-    pending.get("/api/reports")!(
+    await respond(
+      "/api/reports",
       Response.json({ summary: [], all: [], options: {}, details: [] }),
     );
     await wait(loader, false);
     if (role === "owner") {
       click("Team");
       await wait(".teamTile .loadLine");
-      pending.get("/api/home")!(home());
+      await respond("/api/home", home());
       await wait(".teamTile .loadLine", false);
     }
+  }
+});
+
+test("Password recovery submits email and strips reset token from the address bar", async (t) => {
+  const html = readFileSync("dist/index.html", "utf8");
+  const script = readFileSync("dist/main.js", "utf8");
+  for (const reset of [false, true]) {
+    const token = randomUUID();
+    const { window: w } = new JSDOM(html, {
+      url: "https://example.test/" + (reset ? "#reset=" + token : ""),
+      runScripts: "outside-only",
+    });
+    t.after(() => w.close());
+    let sent: Record<string, string> | undefined;
+    w.fetch = async (path, init) => {
+      if (path === "/api/home") return new Response(null, { status: 401 });
+      assert.equal(
+        path,
+        reset ? "/api/reset-password" : "/api/forgot-password",
+      );
+      sent = JSON.parse(String(init?.body));
+      return new Response(null, { status: reset ? 200 : 202 });
+    };
+    const doc = w.document;
+    const button = async (label: string) => {
+      for (let i = 0; i < 100; i++) {
+        const match = Array.from(doc.querySelectorAll("button")).find(
+          (b) => b.textContent === label,
+        );
+        if (match) return match;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      throw Error("Missing button " + label);
+    };
+    w.eval(script);
+    if (!reset) (await button("Forgot password?")).click();
+    const submit = await button(reset ? "Update password" : "Send reset link");
+    assert.equal(w.location.hash, "");
+    const password = randomUUID();
+    const email = "agent@example.test";
+    for (const [name, value] of Object.entries(
+      reset ? { password, confirm: password } : { email },
+    )) {
+      doc.querySelector<HTMLInputElement>('input[name="' + name + '"]')!.value =
+        value;
+    }
+    submit.click();
+    for (let i = 0; i < 50 && !sent; i++)
+      await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(sent, reset ? { tokenHash: token, password } : { email });
   }
 });
