@@ -158,3 +158,9 @@ Login-only password visibility toggle added locally. Typecheck, lint, build and 
 - Removed the environment-specific cleanup of two verification accounts from migration 003 for fresh installations. Existing installations skip 003. The optional local seed command still provides example fixtures for development.
 
 Production schema verified through 004 before rollout. Applied 005–007 in one transaction and verified the receipt table, stage classification column, analytics RPC and receipt RLS.
+
+## Meeting notification badges
+
+Added persistent unread request and response notifications for the meeting participants. Badge updates poll every 15 seconds and refresh on focus or reconnect. Opening the inbox acknowledges the notification IDs fetched before loading it. Existing meetings do not generate new notifications. Hosted rollout needs migration 008 before deploying the client.
+
+Added local HTTP and rendered navigation checks for unread count 1 on both Agent-to-DO and Agent-to-owner requests. Each request leaves the other recipient’s badge clear.

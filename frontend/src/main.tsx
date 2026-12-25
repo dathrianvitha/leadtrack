@@ -1,5 +1,6 @@
 import { Stages } from "./Stages";
 import { useOutbox } from "./outbox";
+import { useMeetingBadge } from "./MeetingBadge";
 import { Management, Meetings } from "./Workflow";
 import { Dashboard } from "./Dashboard";
 import { Leads } from "./Leads";
@@ -232,6 +233,7 @@ function App({ logout }: { logout: () => void }) {
   const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
+  const meetingsBadge = useMeetingBadge(home?.me.id);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState("Team");
   const [role, setRole] = useState("agent");
@@ -397,6 +399,14 @@ function App({ logout }: { logout: () => void }) {
       >
         <Icon name={t} />
         {t}
+        {t === "Meetings" && meetingsBadge.count > 0 && (
+          <span
+            className="meetingBadge"
+            aria-label={meetingsBadge.count + " unread meeting updates"}
+          >
+            {meetingsBadge.count > 99 ? "99+" : meetingsBadge.count}
+          </span>
+        )}
       </button>
     );
   }
@@ -496,7 +506,7 @@ function App({ logout }: { logout: () => void }) {
         {owner && tab === "Stages" ? (
           <Stages />
         ) : tab === "Meetings" ? (
-          <Meetings agent={me.role === "agent"} />
+          <Meetings agent={me.role === "agent"} onRead={meetingsBadge.update} />
         ) : tab === "Dashboard" ? (
           <Dashboard key={me.id} agent={me.role === "agent"} />
         ) : me.role === "agent" || tab === "Leads" ? (

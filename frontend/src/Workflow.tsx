@@ -1,3 +1,4 @@
+import { meetingBadge } from "./MeetingBadge";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "./main";
 type Meeting = {
@@ -134,17 +135,28 @@ export function Management({
     </>
   );
 }
-export function Meetings({ agent }: { agent: boolean }) {
+export function Meetings({
+  agent,
+  onRead,
+}: {
+  agent: boolean;
+  onRead?: (count: number) => void;
+}) {
   const [data, setData] = useState<Inbox>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function refresh() {
+    const badge = await meetingBadge().catch(() => null);
     const r = await fetch("/api/meetings");
     if (!r.ok) {
       setData(undefined);
       throw Error("Unable to open meetings. Sign in again.");
     }
     setData(await r.json());
+    if (badge?.ids.length)
+      void meetingBadge(badge.ids)
+        .then((data) => onRead?.(data.count))
+        .catch(() => {});
     setError("");
   }
   useEffect(() => {

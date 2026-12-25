@@ -37,6 +37,12 @@ test("Hosted schema with simulated auth identities", async (t) => {
   await db.exec(
     readFileSync("backend/supabase/migrations/007_analytics.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync(
+      "backend/supabase/migrations/008_meeting_notifications.sql",
+      "utf8",
+    ),
+  );
   const ids = Array.from({ length: 5 }, () => randomUUID());
   await db.query(
     "insert into auth.users values($1,'owner@example.test','{}')",
@@ -182,10 +188,24 @@ test("Hosted schema with simulated auth identities", async (t) => {
   };
   assert.equal((await rpc(4, "meetings", ask)).status, 403);
   assert.deepEqual(await rpc(3, "meetings", ask), {});
+  async function badge(i: number, ids: number[] | null = null) {
+    await rpc(i, "home");
+    return (
+      await db.query<{ data: { count: number; ids: number[] } }>(
+        "select public.leadtrack_meeting_notifications($1) data",
+        [ids],
+      )
+    ).rows[0].data;
+  }
+  assert.equal((await badge(1)).count, 0);
+  assert.equal((await badge(0)).count, 1);
+  assert.equal((await badge(0, (await badge(0)).ids)).count, 0);
   assert.deepEqual((await rpc(1, "meetings")).rows, []);
   const accept = { id: 1, action: "accept" };
   assert.equal((await rpc(1, "meetings", accept)).status, 403);
   assert.deepEqual(await rpc(0, "meetings", accept), {});
+  assert.equal((await badge(3)).count, 1);
+  assert.equal((await badge(4)).count, 0);
   await db.exec(
     "reset role;update leadtrack.meetings set scheduled=1;set role authenticated",
   );

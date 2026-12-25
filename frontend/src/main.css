@@ -1266,3 +1266,15 @@ header nav .moreNav {
 .insights summary{cursor:pointer;font-weight:700}
 .insightLine{justify-content:space-between;overflow-wrap:anywhere}
 .insights progress{width:100%;accent-color:#16736a}
+
+.meetingBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  padding-inline: .2rem;
+  border-radius: 999px;
+  background: #a93128;
+  color: white;
+  font-size: .68rem;
+  line-height: 1.15rem;
+}

@@ -17,6 +17,8 @@ export function open(memory = false) {
     db.exec(readFileSync(new URL("./005.sql", import.meta.url), "utf8"));
   if (db.prepare("pragma user_version").get()?.user_version === 5)
     db.exec(readFileSync(new URL("./006.sql", import.meta.url), "utf8"));
+  if (db.prepare("pragma user_version").get()?.user_version === 6)
+    db.exec(readFileSync(new URL("./007.sql", import.meta.url), "utf8"));
   return db;
 }
 

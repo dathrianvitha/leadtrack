@@ -62,6 +62,16 @@ export function app(db: ReturnType<typeof open>) {
           "select id,name,email,role,manager from users join sessions on uid=id where active and token=? and expires>?",
         )
         .get(token, Date.now());
+      function meetingBadge() {
+        return send(
+          200,
+          db
+            .prepare(
+              "SELECT count(*) AS count,coalesce((SELECT json_group_array(id) FROM (SELECT id FROM unread_meeting_notifications WHERE recipient=? ORDER BY id LIMIT 200)), '[]') AS ids FROM unread_meeting_notifications WHERE recipient=?",
+            )
+            .get(me?.id ?? null, me?.id ?? null),
+        );
+      }
       if (req.method === "GET") {
         if (!me) return send(401);
         if (path?.startsWith("/api/analytics/"))
@@ -74,6 +84,7 @@ export function app(db: ReturnType<typeof open>) {
           );
         if (path?.startsWith("/api/dashboard/"))
           return dashboard(db, me, path.slice("/api/dashboard/".length), send);
+        if (path === "/api/meeting-notifications") return meetingBadge();
         if (path === "/api/meetings") return workflow(db, me, false, send);
         if (path === "/api/stages") return stages(db, me.role, send);
         if (leadRoute) return leads(db, me, leadId, send);
@@ -153,6 +164,20 @@ export function app(db: ReturnType<typeof open>) {
           .get(me.id, me.manager)
       )
         return send(401);
+      if (path === "/api/meeting-notifications") {
+        if (!me) return send(401);
+        const ids: unknown = b?.ids;
+        if (
+          !Array.isArray(ids) ||
+          ids.length > 200 ||
+          ids.some((id) => !Number.isInteger(id) || id < 1 || id > 2147483647)
+        )
+          return send(400);
+        db.prepare(
+          "UPDATE meeting_notifications SET seen=1 WHERE recipient=? AND seen=0 AND id IN (SELECT value FROM json_each(?))",
+        ).run(me.id, JSON.stringify(ids));
+        return meetingBadge();
+      }
       if (me && (path === "/api/team" || path === "/api/meetings") && b)
         return workflow(db, me, path === "/api/team", send, b);
       if (me && path === "/api/stages") return stages(db, me.role, send, b);

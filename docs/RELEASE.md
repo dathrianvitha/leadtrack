@@ -45,3 +45,7 @@ Use the root README for setup and docs/PROGRESS.md for release evidence.
 2. Use a GitHub revision containing the new code. The README button imports the default branch into Vercel and requests variable names. It does not provision Supabase, execute SQL or create users. Complete the README provisioning and isolated deployment checks before production.
 3. Confirm owner-only More → Stages, reorder and archive an unused stage, block deletion of a used one, rename a won stage and compare history and current reports. Reopen Leads in the installed PWA to refresh its stage list.
 4. Run TC01–28 with fictional fixtures. Compare monthly funnel counts and ranking ties across both teams. Check physical Android install, pending upgrade, reconnect, sign-out/back, CSV and screen sizes. Record evidence without secrets.
+
+## Meeting notification badges
+
+Apply backend/supabase/migrations/008_meeting_notifications.sql after 007. Verify Agent requests sent to a DO and to the owner separately. Accept one and reschedule the other. Only the intended participant should see the count. Open Meetings and confirm clearing on another device after its next refresh.

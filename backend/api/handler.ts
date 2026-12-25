@@ -88,6 +88,22 @@ export default async function handler(
       ...options,
       global: { headers: { Authorization: "Bearer " + token } },
     });
+    if (route === "meeting-notifications") {
+      const ids = post ? body.ids : null;
+      if (
+        post &&
+        (!Array.isArray(ids) ||
+          ids.length > 200 ||
+          ids.some((id) => !Number.isInteger(id) || id < 1 || id > 2147483647))
+      )
+        return send(400);
+      const { data, error, status } = await client.rpc(
+        "leadtrack_meeting_notifications",
+        { seen_ids: ids },
+      );
+      if (error) return send(status === 401 ? 401 : 503);
+      return send(data?.status ?? 200, data);
+    }
     if (!post && route?.startsWith("analytics/")) {
       const { data, error } = await client.rpc("leadtrack_analytics", {
         period: route.slice(10),

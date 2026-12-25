@@ -1,3 +1,5 @@
+import { JSDOM } from "jsdom";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -16,8 +18,9 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
   });
   const address = server.address();
   if (!address || typeof address === "string") throw Error();
+  const baseUrl = "http://127.0.0.1:" + address.port;
   const request = (path: string, cookie = "", body?: object) =>
-    fetch("http://127.0.0.1:" + address.port + path, {
+    fetch(baseUrl + path, {
       headers: { cookie, "Content-Type": "application/json" },
       method: body ? "POST" : "GET",
       body: JSON.stringify(body),
@@ -505,6 +508,54 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
         });
       assert.equal((await ask(doB)).status, 403);
       assert.equal((await ask(doA)).status, 200);
+      const alerts = "/api/meeting-notifications";
+      async function badge(cookie: string, ids?: number[]) {
+        const result = await (
+          await request(alerts, cookie, ids ? { ids } : undefined)
+        ).json();
+        return {
+          count: result.count,
+          ids:
+            typeof result.ids === "string"
+              ? JSON.parse(result.ids)
+              : result.ids,
+        };
+      }
+      async function renderedBadge(cookie: string, expected: number) {
+        const { window } = new JSDOM(readFileSync("dist/index.html", "utf8"), {
+          url: baseUrl,
+          runScripts: "outside-only",
+        });
+        window.fetch = (path, init) =>
+          request(
+            String(path),
+            cookie,
+            init?.body ? JSON.parse(String(init.body)) : undefined,
+          );
+        try {
+          window.eval(readFileSync("dist/main.js", "utf8"));
+          for (let i = 0; i < 100; i++) {
+            if (
+              window.document.querySelector(".meetingBadge")?.textContent ===
+              String(expected)
+            )
+              break;
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          assert.equal(
+            window.document.querySelector(".meetingBadge")?.textContent,
+            String(expected),
+          );
+        } finally {
+          window.close();
+        }
+      }
+      const unread = await badge(a);
+      await renderedBadge(a, 1);
+      assert.equal(unread.count, 1);
+      assert.equal((await badge(owner, unread.ids)).count, 0);
+      assert.equal((await badge(a)).count, 1);
+      assert.equal((await badge(a, unread.ids)).count, 0);
       assert.equal((await inbox(owner)).length, 0);
       assert.equal((await inbox(peer)).length, 0);
       const id = (await inbox(a))[0].id;
@@ -519,6 +570,8 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
       assert.equal((await act(a, "reschedule")).status, 400);
       assert.equal((await act(a, "reschedule", "Travel")).status, 200);
       assert.equal((await inbox(agent))[0].reason, "Travel");
+      assert.equal((await badge(agent)).count, 1);
+      assert.equal((await badge(peer)).count, 0);
       assert.equal((await act(a, "complete", "Early")).status, 409);
       db.prepare("update meetings set scheduled=1 where id=?").run(id);
       const before = (await report(agent))[0].visits;
@@ -527,7 +580,10 @@ test("TC01 TC02 TC03 TC09 and team isolation", async (t) => {
       assert.equal((await act(a, "complete", "Retry")).status, 409);
       assert.equal((await report(agent))[0].visits, before + 1);
       assert.equal((await inbox(agent))[0].outcome, "Discussed");
-      await ask((await home(owner)).me.id);
+      assert.equal((await ask((await home(owner)).me.id)).status, 200);
+      assert.equal((await badge(owner)).count, 1);
+      assert.equal((await badge(a)).count, 0);
+      await renderedBadge(owner, 1);
       const [ownerRequest] = await inbox(owner);
       assert.equal((await inbox(a)).length, 1);
       const decline = (note: string) =>
