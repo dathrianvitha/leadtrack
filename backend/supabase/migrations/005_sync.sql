@@ -5,6 +5,7 @@ CREATE TABLE leadtrack.sync_receipts (
  lead integer NOT NULL UNIQUE REFERENCES leadtrack.leads(id),
  PRIMARY KEY (creator, operation)
 );
+ALTER TABLE leadtrack.sync_receipts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON leadtrack.sync_receipts FROM public, anon, authenticated;
 
 CREATE FUNCTION public.leadtrack_sync(payload jsonb)

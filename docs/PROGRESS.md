@@ -156,3 +156,5 @@ Login-only password visibility toggle added locally. Typecheck, lint, build and 
 - Meeting inboxes are private to participants. Targets and team management enforce owner or managing DO scope. Owner manages catalog and stages. User provisioning verifies the caller's role and proposed manager before using the server-only key.
 - Dashboard, analytics, reports and CSV apply server-side role scope. Hosted records and sync receipts persist in Supabase, and the phone queue persists in IndexedDB. SQLite provides local persistence. In-memory databases are test fixtures.
 - Removed the environment-specific cleanup of two verification accounts from migration 003 for fresh installations. Existing installations skip 003. The optional local seed command still provides example fixtures for development.
+
+Production schema verified through 004 before rollout. Applied 005–007 in one transaction and verified the receipt table, stage classification column, analytics RPC and receipt RLS.
