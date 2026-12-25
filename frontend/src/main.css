@@ -1156,3 +1156,94 @@ header nav .moreNav {
     box-shadow: 0 6px 18px #09413212;
   }
 }
+
+.login .passwordField {
+  position: relative;
+}
+.login .passwordField input {
+  padding-right: 52px;
+}
+.passwordField button {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: #106953;
+}
+.passwordField button:hover {
+  background: #eaf5ef;
+}
+.passwordField button:active:not(:disabled) {
+  transform: translateY(-50%);
+}
+
+/* Keep forms and navigation clear of phone cutouts and on-screen controls. */
+@media (max-width: 900px) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  header nav {
+    padding-inline: max(5px, env(safe-area-inset-left))
+      max(5px, env(safe-area-inset-right));
+  }
+  :where(input, select, textarea, button, summary) {
+    scroll-margin-block: 12px;
+  }
+  fieldset,
+  form,
+  form > *,
+  .leaditem > span,
+  .leadbar > *,
+  .customer > div,
+  .period > * {
+    min-width: 0;
+  }
+  fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  input:is([type="date"], [type="month"], [type="datetime-local"]) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  button,
+  summary {
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+  }
+  label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .metrics article .metricValue {
+    font-size: 16px;
+  }
+  .metrics article strong {
+    font-size: clamp(16px, 4.8vw, 20px);
+  }
+  .details {
+    padding: 12px;
+  }
+  .details .row {
+    gap: 6px;
+  }
+  .details .row button {
+    padding: 10px;
+  }
+}

@@ -41,18 +41,64 @@ test("Install manifest, full-screen launch and real PNG dimensions", async (t) =
   for (const required of ["any192x192", "any512x512", "maskable512x512"])
     assert.ok(sizes.has(required));
   const sw = await (await resource("/sw.js", "text/javascript")).text();
+  assert.doesNotMatch(sw, /__BUILD_ID__/);
+  const handlers: Record<
+    string,
+    (e: { waitUntil: (p: Promise<unknown>) => void }) => void
+  > = {};
+  const saved: string[] = [],
+    deleted: string[] = [];
+  let cached = false;
   let handle!: (e: object) => void;
   runInNewContext(sw, {
     self: {
       location: { origin },
       addEventListener: (name: string, fn: typeof handle) => {
         if (name === "fetch") handle = fn;
+        else handlers[name] = fn;
       },
+    },
+    Request: class {
+      url: string;
+      constructor(path: string) {
+        this.url = path;
+      }
+    },
+    caches: {
+      open: async () => ({
+        addAll: async (req: Request[]) => saved.push(...req.map((r) => r.url)),
+        match: async (path: string) =>
+          cached && saved.includes(path) ? new Response("shell") : undefined,
+      }),
+      keys: async () => ["leadtrack-shell-previous", "another-app"],
+      delete: async (key: string) => deleted.push(key),
     },
     URL,
     Response,
     fetch: () => Promise.reject(Error("offline")),
   });
+  for (const name of ["install", "activate"]) {
+    let task: Promise<unknown> | undefined;
+    handlers[name]({
+      waitUntil: (p) => {
+        task = p;
+      },
+    });
+    await task;
+  }
+  assert.deepEqual(deleted, ["leadtrack-shell-previous"]);
+  assert.deepEqual(
+    saved.sort(),
+    [
+      "/",
+      "/main.css",
+      "/main.js",
+      "/manifest.webmanifest",
+      "/icon-192.png",
+      "/icon-512.png",
+      "/maskable-512.png",
+    ].sort(),
+  );
   let result: Promise<Response> | undefined;
   const navigate = (path: string) =>
     handle({
@@ -61,9 +107,23 @@ test("Install manifest, full-screen launch and real PNG dimensions", async (t) =
         result = r;
       },
     });
-  navigate("/api/leads");
+  for (const path of [
+    "/api/leads",
+    "/api/home",
+    "/api/meetings",
+    "/api/reports",
+    "/api/dashboard/2026-01",
+    "/?user=1",
+  ])
+    navigate(path);
   assert.equal(result, undefined);
   navigate("/");
   const offline = await (result as unknown as Promise<Response>);
   assert.match(await offline.text(), /Reconnect/);
+  cached = true;
+  navigate("/");
+  assert.equal(
+    await (await (result as unknown as Promise<Response>)).text(),
+    "shell",
+  );
 });

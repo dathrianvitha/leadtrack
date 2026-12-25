@@ -2,6 +2,7 @@ import { Management, Meetings } from "./Workflow";
 import { Dashboard } from "./Dashboard";
 import { Leads } from "./Leads";
 import { useState, useEffect, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./main.css";
 import { Icon, Landscape } from "./Art";
@@ -134,20 +135,112 @@ function Greeting({ name }: { name: string }) {
     </>
   );
 }
-function App() {
+const sessionKey = "leadtrack:session";
+function logoutPending() {
+  try {
+    return localStorage.getItem(sessionKey) === "pending";
+  } catch {
+    return false;
+  }
+}
+function announce(status: "login" | "logout" | "pending") {
+  try {
+    localStorage.setItem(sessionKey, status);
+  } catch {
+    // Private browsing may disable storage. The current tab still unmounts.
+  }
+}
+function Workspace() {
+  const [version, reset] = useState(0);
+  const [locked, lock] = useState(logoutPending);
+  const [failed, fail] = useState(false);
+  const [sending, send] = useState(false);
+  useEffect(() => {
+    function changed(e: StorageEvent) {
+      if (e.key !== sessionKey) return;
+      reset((n) => n + 1);
+      lock(logoutPending());
+      fail(logoutPending());
+    }
+    function hide() {
+      document.getElementById("root")!.hidden = true;
+    }
+    function restore(e: PageTransitionEvent) {
+      if (e.persisted)
+        flushSync(() => {
+          reset((n) => n + 1);
+          lock(logoutPending());
+          fail(logoutPending());
+        });
+      document.getElementById("root")!.hidden = false;
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
+  async function logout() {
+    lock(true);
+    fail(false);
+    send(true);
+    announce("pending");
+    try {
+      const r = await fetch("/api/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!r.ok) throw Error();
+      announce("logout");
+      lock(false);
+      reset((n) => n + 1);
+    } catch {
+      fail(true);
+    } finally {
+      send(false);
+    }
+  }
+  if (locked)
+    return (
+      <main>
+        <section>
+          {brand}
+          <h1>Workspace locked</h1>
+          {sending ? (
+            <p role="status">Signing out…</p>
+          ) : (
+            <>
+              <p role="alert">
+                {failed ? "Sign out could not be confirmed. " : ""}Reconnect and
+                finish signing out before sharing this device.
+              </p>
+              <button onClick={logout}>Finish sign out</button>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  return <App key={version} logout={logout} />;
+}
+function App({ logout }: { logout: () => void }) {
+  const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState("Team");
   const [role, setRole] = useState("agent");
   const [busy, setBusy] = useState(false);
   async function load() {
-    const r = await fetch("/api/home");
+    const r = await fetch("/api/home", { cache: "no-store" });
     setHome(r.ok ? await r.json() : null);
   }
   useEffect(() => {
     load().catch(() => {
       setHome(null);
-      setNotice("Could not connect. Try again.");
+      setNotice("Reconnect to access your workspace.");
     });
   }, []);
   async function save(action: string, body: object, form?: HTMLFormElement) {
@@ -173,12 +266,9 @@ function App() {
         return;
       }
       form?.reset();
-      if (action === "logout") {
-        setTab("Team");
-        setHome(null);
-      }
+      if (action === "login") announce("login");
       setRole("agent");
-      if (action !== "logout") await load();
+      await load();
       if (action === "users" || action === "catalog")
         setNotice("Changes saved.");
     } catch {
@@ -190,6 +280,7 @@ function App() {
   const submit = (action: string) => (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (action === "login") setVisible(false);
     save(action, Object.fromEntries(new FormData(form)), form);
   };
   const message = <p role="status">{notice}</p>;
@@ -204,18 +295,31 @@ function App() {
           required
         />
       </label>
-      <label>
-        Password
-        <input
-          type="password"
-          name="password"
-          minLength={home ? 12 : 1}
-          maxLength={128}
-          placeholder={home ? "At least 12 characters" : ""}
-          autoComplete={home ? "new-password" : "current-password"}
-          required
-        />
-      </label>
+      <div>
+        <label htmlFor="password">Password</label>
+        <div className="passwordField">
+          <input
+            id="password"
+            type={!home && visible ? "text" : "password"}
+            name="password"
+            minLength={home ? 12 : 1}
+            maxLength={128}
+            placeholder={home ? "At least 12 characters" : ""}
+            autoComplete={home ? "new-password" : "current-password"}
+            required
+          />
+          {!home && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={visible ? "Hide password" : "Show password"}
+              onClick={() => setVisible((v) => !v)}
+            >
+              <Icon name={visible ? "eyeOff" : "eye"} />
+            </button>
+          )}
+        </div>
+      </div>
     </>
   );
   if (home === undefined) return <main>Opening workspace…</main>;
@@ -231,8 +335,19 @@ function App() {
           </div>
           <form onSubmit={submit("login")}>
             {credentials}
-            <button disabled={busy}>Sign in →</button>
+            <button type="submit" disabled={busy}>
+              Sign in →
+            </button>
             {message}
+            {notice === "Reconnect to access your workspace." && (
+              <button
+                type="button"
+                className="light"
+                onClick={() => window.location.reload()}
+              >
+                Try again
+              </button>
+            )}
           </form>
           <footer>Need access? Contact your team administrator.</footer>
         </section>
@@ -270,11 +385,7 @@ function App() {
     <>
       <header>
         {brand}
-        <button
-          className="light logout"
-          disabled={busy}
-          onClick={() => save("logout", {})}
-        >
+        <button className="light logout" disabled={busy} onClick={logout}>
           <Icon name="exit" />
           Sign out
         </button>
@@ -450,7 +561,7 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Workspace />);
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {

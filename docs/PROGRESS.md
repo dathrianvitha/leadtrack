@@ -1,6 +1,6 @@
 # Implementation handoff
 
-**Current state** — P1–P3 verified. P4 deployed, user confirmed live scheduling. P5 implemented locally. See [interview practice](INTERVIEW.md). See [setup](../README.md).
+**Current state** — P1–P3 verified. P4 deployed, user confirmed live scheduling. P5 deployed and user confirmed mobile browser checks. P6 local implementation tested. See [interview practice](INTERVIEW.md). See [setup](../README.md).
 
 | Phase | Priority | Status | Gate evidence |
 | --- | --- | --- | --- |
@@ -8,8 +8,8 @@
 | P2 Leads | Must-have | Verified | TC07–08, TC11–14 and lead lists for TC06/10 passed |
 | P3 Targets and release | Must-have | Verified | Live owner, DO and agent role checks passed after migration 002. |
 | P4 Meetings and departures | Should-have | In progress | TC04–05 and TC17–18 passed locally. Mobile and hosted checks pending. |
-| P5 Reporting | Should-have | In progress | TC21–22 automated checks passed. Browser, mobile and hosted checks pending. |
-| P6 Installation | Should-have | In progress | User confirmed Android install. Remaining rehearsal and cleanup checks pending. |
+| P5 Reporting | Should-have | In progress | TC21–22 automated checks passed. Browser and mobile confirmed by user. |
+| P6 Installation | Should-have | In progress | User confirmed Android install. Local cleanup and Agent 360 px checks passed. Physical retest and fresh Vercel rehearsal pending. |
 | P7 Offline | Bonus | Not started | — |
 | P8 Stages | Bonus | Not started | — |
 | P9 Analytics and deployment | Bonus | Not started | — |
@@ -127,3 +127,10 @@ Owner desktop sidebar now groups Products and Sources in an expandable More menu
 - Moved React, HTML, assets and build script under frontend/ and server, hosted API implementation and Supabase migrations under backend/. Root api/handler.ts forwards Vercel requests. Shared npm commands, tests and dist remain at root. The ignored root HTML copy serves older running demo processes only.
 - Updated imports, configs and current docs. Typecheck, lint, build and 11/11 tests passed. Compiled and imported the Vercel entry locally. No deployment or database changes. Check hosted routes on the next approved deployment.
 UI release preflight passed typecheck, lint, build and all 11 tests. Publishing the refreshed navigation, directories and lead cards with the updated folder layout. No database migration required.
+Login-only password visibility toggle added locally. Typecheck, lint, build and 11 tests passed including masking after submission and preserving input while toggling. Pending deployment.
+
+## P6 · Local implementation and release rehearsal
+
+- Public-only shell cache versions change with the build. API requests bypass the worker. Added phone spacing, retry on connection failure, logout lock and cross-tab notifications, session recheck on history restore and export cancellation. No offline lead storage. A downloaded CSV remains on the device.
+- Typecheck, lint, build and 12/12 tests passed including simulated shared logout and restore. At 360×740 in the in-app browser the demo Agent list, entry form, history, dashboard, stale details and meetings had no horizontal overflow. CSV download event fired for two stale rows. A separate copy reused installed dependencies and built, seeded and verified owner/DO/agent login plus rejection after logout. No cloud changes or database migrations.
+- Android installation was previously confirmed. Still verify full-screen launch, shared-device logout, all role layouts and downloaded file on physical Android after release. TC28 requires a fresh Vercel account and isolated Supabase project. Local rehearsal does not replace TC28. Next use the README checks and record device and deployment evidence.

@@ -45,8 +45,9 @@ Each phase depends on the preceding gate. Test IDs refer to [QA](QA.md). Each ga
 
 ### P6 — Installed app and deployment rehearsal · S4
 
-- [ ] Add manifest, original icons, app shell, shared-device cleanup and Android installation.
-- [ ] Verify 360 px flows and rehearse setup using the README alone.
+- [x] Add manifest, original icons, app shell, shared-device cleanup and Android installation.
+- [x] Verify Agent navigation, entry, history, meetings, reports and CSV trigger at 360 px.
+- [ ] Verify installed Android logout and downloads, remaining role layouts and README-only deployment on a fresh Vercel account.
 
 **Gate** — Pass TC24, TC26 and TC28. Rerun all Must-have and Should-have cases. Record device and deployment evidence.
 

@@ -7,7 +7,7 @@
 - api/handler.ts forwards the existing Vercel route to backend/api/handler.ts.
 - Run npm commands from the project root. Tests, docs, package files and deployment config are shared. Generated assets go to dist/. Keep .env and .local/ private at the root.
 
-Use only fictional accounts and data. This local build supports sign-in, team management owner product/source settings and lead management. See [progress](docs/PROGRESS.md) for scope.
+Use only fictional accounts and data. The local build supports sign-in, teams, catalog management, leads, meetings, targets and filtered reports. See [progress](docs/PROGRESS.md) for scope.
 
 ## Start on Windows
 
@@ -43,7 +43,7 @@ Both commands apply migrations 001 through 004 on a new database and refuse to o
 
 ## Technical boundary
 
-The loopback Node server uses SQLite, salted scrypt hashes, HTTP-only same-site session cookies and server-side role checks. Sessions expire after eight hours. The build uses esbuild-wasm. No remote service or provider keys are needed. This local implementation differs from the proposed Vite and Supabase stack. Before live use, decide on hosted persistence and authentication, plan migrations, enforce HTTPS with secure cookies, add login throttling and repeat access tests. Do not expose this local server publicly.
+The loopback Node server uses SQLite, salted scrypt hashes, HTTP-only same-site session cookies and server-side role checks. Sessions expire after eight hours. The build uses esbuild-wasm. No remote service or provider keys are needed. The hosted build uses Vercel and Supabase. Do not expose this local server publicly.
 
 ## Phase 2 walkthrough
 
@@ -65,6 +65,8 @@ The local server and SQLite file are for local use. Vercel uses the separate clo
 
 ## Vercel and Supabase
 
+For a fresh deployment use a new Supabase project, a fresh Vercel account with repository access and fictional test identities. Do not replay migrations on the existing live database. In Supabase use SQL Editor to run each complete migration file as a separate query. Stop on errors.
+
 1. Use an empty Supabase project. Disable public signups in Auth. Run [001](backend/supabase/migrations/001_leadtrack.sql) once, then [002](backend/supabase/migrations/002_profile_metadata.sql) in SQL Editor. For existing installations of 001, apply only 002 to handle delayed Auth metadata. For the current release also apply [003](backend/supabase/migrations/003_workflow.sql) and [004](backend/supabase/migrations/004_reports.sql) in order, skipping previously applied migrations. Leave the leadtrack schema private. The authenticated RPC uses auth.uid() to scope operations. No local users or data are copied.
 2. In Auth create one confirmed email/password user with a strong unique password. Verify the user ID. Replace the placeholder below with that UUID in SQL Editor. Expect one inserted row. Only one owner is allowed.
 
@@ -74,6 +76,21 @@ select id,'Workspace owner',email,'owner' from auth.users
 where id='REPLACE_WITH_CONFIRMED_USER_UUID'::uuid and email_confirmed_at is not null;
 ~~~
 
-3. In the Vercel project use repository root, Other preset, Node 24, npm run build and dist. Remove conflicting overrides. Set Production variables SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY from the same Supabase project. Mark the last value Sensitive and never commit it. The secret is used only for server-side Auth provisioning. Keep untrusted previews separate from production credentials.
+3. In Vercel choose Add New → Project, import the GitHub repository and keep the root directory at the repository root. Confirm vercel.json is present. In the Vercel project use repository root, Other preset, Node 24, npm run build and dist. Remove conflicting overrides. Set Production variables SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY from the same Supabase project. Mark the last value Sensitive and never commit it. The secret is used only for server-side Auth provisioning. Keep untrusted previews separate from production credentials.
 4. Deploy the current main commit after setting variables. Verify the root loads and GET /api/home without cookies returns 401. A 503 indicates missing configuration or an unavailable service. Sign in as owner and create dummy DO and agent accounts through Team. Test separate scopes, issuance, reversal and targets on the live URL.
 5. The hosted cookie expires with the Supabase access token. Sign in again after expiry. Signing out clears the browser cookie. Never use local demo passwords online.
+
+
+### Fresh deployment checks (TC28)
+
+- Copy the project URL into SUPABASE_URL. Use the matching project’s publishable key for SUPABASE_PUBLISHABLE_KEY and server secret for SUPABASE_SECRET_KEY. Set these in the hosting environment before building. Redeploy after changes. Never put private keys in the frontend. The Vercel build uses the root package lock, frontend/build.mjs and the root api/handler.ts entry. Do not select frontend/ as the project root.
+- On the new HTTPS address, sign in as the confirmed owner. Open Team → Add team member. Create DO-A and DO-B with distinct fictional emails and strong unique passwords, then create A1 and A2 reporting to DO-A and B1 reporting to DO-B. Use More for Products and Sources. Add one of each. Hosted profiles are provisioned from trusted account metadata. Local seed commands only affect SQLite.
+- As DO-A set current-month targets for A1. As A1 create a fictional lead, record a visit, set a follow-up and request a DO meeting. Confirm DO-A can accept it and DO-B cannot see it. Check a filtered dashboard detail against its CSV. Verify sign-out and subsequent login. Record the deployment version, device, browser and results without credentials.
+- If login fails check the confirmed identity and matching owner profile. If Team creation fails check the secret and provisioning triggers. For missing dashboard results check migrations 003 and 004. For a 404 check the root path, rewrite and output directory. For a 503 check all three environment variables and redeploy. Roll back the Vercel release if necessary, keeping the database intact.
+
+### Android installation and shared-phone checks (TC24 and TC26)
+
+1. Open the deployed HTTPS address in Android Chrome. Use the browser menu’s install option and confirm installation. Launch from the home screen. Check for full-screen launch without an address bar. If installation is missing, check the installed app list, HTTPS, manifest and all icon URLs. The laptop loopback address is not a mobile deployment.
+2. At 360 px check navigation, lead entry, visit history, dashboard filters, meeting decisions and CSV download. Inspect the downloaded file on the phone. On a shared device use only fictional exports. Sign-out cannot remove downloads saved outside the browser.
+3. Open the same test account in two tabs. Sign out in one and check that neither tab, Back nor reopening the app shows previous lead data. Sign in as an unrelated agent and repeat. If disconnected during sign-out, reconnect and select Finish sign out before handing over the phone. Keep browser storage enabled for the pending lock and tab notifications.
+4. Only public shell assets are cached. Reopen online after a release and close old tabs to allow the new worker to activate. Offline lead entry and synchronization are outside Phase 6.

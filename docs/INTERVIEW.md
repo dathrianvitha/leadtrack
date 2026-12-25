@@ -78,3 +78,11 @@ Draw this flow from memory. React → API → authenticated user → permission 
 Without opening the code, answer in English for one minute. “Agent A booked a meeting with DO A. The meeting was completed twice by mistake. Then A left and the lead went to B. Who sees what and how many credits remain?”
 
 Self-check — One completion credit before departure. B receives the lead with its original activity history, without inheriting A’s meeting credit. The inactive agent is excluded from active dashboard totals. Private meeting details stay out of the general timeline. Explain that historical reporting after departure is a provisional business decision.
+
+## Phase 6 · Installed app and shared devices
+
+**What can the app do offline?** “A service worker keeps a versioned copy of the public interface. The API requires a connection.” Offlineలో పాత customer records చూపించం. Pending lead creation and sync belong to Phase 7.
+
+**How do you prevent data leaking after logout?** “We unmount the workspace, stop outstanding CSV exports, tell other tabs about session changes and recheck identity after a history restore. If the server cannot confirm logout, the app shows a lock and retry screen.” Browser download చేసిన CSV phoneలో ఉంటుంది. Shared devicesలో ఈ limitationని explain చేయాలి.
+
+**How do you validate a release?** “I check the manifest, icon dimensions, cache boundaries and mobile controls, then compare results on an installed Android app. A fresh account deployment is a separate acceptance check.”

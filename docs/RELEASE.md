@@ -1,6 +1,6 @@
 # Setup and release guide for the implementing agent
 
-This is a checklist for future implementation. No runnable commands or live environment exist yet. Create the root README in P1 and keep it sufficient for an operator without access to these planning notes.
+Use the root README for setup and docs/PROGRESS.md for release evidence.
 
 ## P1 — Reproducible setup
 
@@ -19,7 +19,7 @@ This is a checklist for future implementation. No runnable commands or live envi
 
 ## P6 — README-only rehearsal
 
-- [ ] Include backend prerequisites and setup, Vercel project import, environment mapping, deploy steps, first-owner setup, seed instructions, Android installation, troubleshooting and verification in the README.
+- [x] Include backend prerequisites and setup, Vercel project import, environment mapping, deploy steps, first-owner setup, seed instructions, Android installation, troubleshooting and verification in the README.
 - [ ] Follow only that README from a fresh Vercel account. Record missing steps, correct them and repeat until TC28 passes. Record device and browser for TC24 and TC26.
 
 ## P7–P9 — Bonus release checks

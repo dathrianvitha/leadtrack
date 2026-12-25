@@ -43,7 +43,9 @@ test("Role homes, generic login error and sign out", async (t) => {
   });
   t.after(() => w.close());
   let cookie = "";
+  let offlineLogout = false;
   w.fetch = async (path, init) => {
+    if (offlineLogout && path === "/api/logout") throw Error("offline");
     const response = await fetch(url + String(path), {
       ...init,
       headers: { ...init?.headers, cookie },
@@ -72,7 +74,24 @@ test("Role homes, generic login error and sign out", async (t) => {
       role + "@example.test";
     doc.querySelector<HTMLInputElement>("input[name=password]")!.value =
       password;
-    doc.querySelector("button")!.click();
+    const field = doc.querySelector<HTMLInputElement>("#password")!;
+    assert.equal(field.type, "password");
+    if (role === "bad") {
+      const toggle = doc.querySelector<HTMLButtonElement>(
+        '[aria-label="Show password"]',
+      )!;
+      for (const type of ["text", "password", "text"]) {
+        toggle.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(field.type, type);
+        assert.equal(field.value, password);
+        assert.equal(
+          toggle.getAttribute("aria-label"),
+          type === "text" ? "Hide password" : "Show password",
+        );
+      }
+    }
+    doc.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     await wait(title);
     if (role === "bad") continue;
     assert.match(
@@ -220,9 +239,121 @@ test("Role homes, generic login error and sign out", async (t) => {
         /NaN|Infinity|Edit targets/,
       );
     }
+    offlineLogout = role === "agent";
     doc
       .querySelector("header button")!
       .dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+    if (offlineLogout) {
+      await wait("Finish sign out");
+      assert.doesNotMatch(
+        doc.body.textContent || "",
+        /Demo customer|9000000002/,
+      );
+      assert.equal(w.localStorage.getItem("leadtrack:session"), "pending");
+      offlineLogout = false;
+      doc.querySelector<HTMLButtonElement>("button")!.click();
+    }
     await wait("Welcome back");
+    assert.equal(w.localStorage.getItem("leadtrack:session"), "logout");
+    assert.doesNotMatch(doc.body.textContent || "", /Demo customer|9000000002/);
   }
+});
+
+test("TC26 shared session changes, history restore and cancelled CSV", async (t) => {
+  const { window: w } = new JSDOM(readFileSync("dist/index.html", "utf8"), {
+    url: "https://demo.example.test/",
+    runScripts: "outside-only",
+  });
+  t.after(() => w.close());
+  const doc = w.document;
+  let signedIn = true;
+  let pending: AbortSignal | undefined;
+  const me = {
+    id: 1,
+    name: "Fixture",
+    email: "fixture@example.test",
+    role: "agent",
+  };
+  w.fetch = async (url, init) => {
+    if (url === "/api/home")
+      return signedIn
+        ? Response.json({ me, users: [], catalog: [] })
+        : new Response(null, { status: 401 });
+    if (url === "/api/leads")
+      return Response.json({
+        rows: [
+          { id: 2, name: "Private sample", mobile: "9000000000", stage: "New" },
+        ],
+        catalog: [],
+        stages: [],
+      });
+    if (url === "/api/reports") {
+      const body = JSON.parse(String(init?.body));
+      if (body.export) {
+        pending = init!.signal!;
+        return new Promise<Response>((_, reject) =>
+          pending!.addEventListener("abort", () => reject(Error("aborted"))),
+        );
+      }
+      return Response.json({
+        summary: [
+          { ...me, added: 1, visits: 0, issued: 0, collected: 0, stale: 0 },
+        ],
+        options: {},
+        all: [me],
+        details: [],
+        count: 1,
+        page: 1,
+      });
+    }
+    throw Error("unexpected path");
+  };
+  const until = async (check: () => boolean) => {
+    for (let n = 0; n < 100; n++) {
+      if (check()) return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.fail("Expected session state missing");
+  };
+  const has = (label: string) => !!doc.body.textContent?.includes(label);
+  const click = (label: string) =>
+    Array.from(doc.querySelectorAll("button"))
+      .find((b) => b.textContent?.includes(label))!
+      .click();
+  w.eval(readFileSync("dist/main.js", "utf8"));
+  await until(() => has("Private sample"));
+  w.dispatchEvent(new w.PageTransitionEvent("pagehide", { persisted: true }));
+  assert.equal(doc.getElementById("root")!.hidden, true);
+  signedIn = false;
+  w.dispatchEvent(new w.PageTransitionEvent("pageshow", { persisted: true }));
+  assert.ok(!has("Private sample"));
+  await until(() => has("Welcome back"));
+  signedIn = true;
+  function notify(value: string) {
+    w.localStorage.setItem("leadtrack:session", value);
+    w.dispatchEvent(
+      new w.StorageEvent("storage", {
+        key: "leadtrack:session",
+        newValue: value,
+      }),
+    );
+  }
+  notify("login");
+  await until(() => has("Private sample"));
+  click("Dashboard");
+  await until(() => !!doc.querySelector(".metricValue"));
+  doc.querySelector<HTMLButtonElement>(".metricValue")!.click();
+  await until(() => has("Download CSV"));
+  click("Download CSV");
+  await until(() => !!pending);
+  notify("pending");
+  await until(() => has("Workspace locked"));
+  await until(() => pending?.aborted === true);
+  signedIn = false;
+  notify("logout");
+  await until(() => has("Welcome back"));
+  assert.doesNotMatch(
+    doc.body.textContent || "",
+    /Private sample|Fixture|Download CSV/,
+  );
 });

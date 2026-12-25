@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "./Art";
 const metrics = [
   ["leads", "added", "Leads added"],
@@ -24,9 +24,10 @@ type Result = {
   page: number;
   details: (Entry & { time: string })[];
 };
-async function query(body: string) {
+async function query(body: string, signal?: AbortSignal) {
   const r = await fetch("/api/reports", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body,
   });
@@ -73,21 +74,31 @@ export function Dashboard({ agent }: { agent: boolean }) {
     setMetric(value);
     setPage(1);
   }
+  const exporter = useRef<AbortController | null>(null);
+  useEffect(() => () => exporter.current?.abort(), []);
   async function download() {
+    exporter.current?.abort();
+    const controller = new AbortController();
+    exporter.current = controller;
     try {
       const { csv } = await query(
         JSON.stringify({ ...JSON.parse(params), export: true }),
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       if (typeof csv !== "string") throw Error();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(
         new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
       );
       link.download = "leadtrack-" + metric + "-" + month + ".csv";
+      document.body.append(link);
       link.click();
+      link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     } catch {
-      message("Export unavailable. Check access and retry.");
+      if (!controller.signal.aborted)
+        message("Export unavailable. Check access and retry.");
     }
   }
 
