@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigation } from "./navigation";
+import { LoadingRing, Shimmer } from "./Loading";
 import { Icon } from "./Art";
 const metrics = [
   ["leads", "added", "Leads added"],
@@ -51,7 +52,13 @@ const format = (n: number, money: boolean) =>
 const currentMonth = () =>
   new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
 
-export function Dashboard({ agent }: { agent: boolean }) {
+export function Dashboard({
+  agent,
+  officer,
+}: {
+  agent: boolean;
+  officer: boolean;
+}) {
   const nav = useNavigation();
   const {
     month = currentMonth(),
@@ -304,7 +311,23 @@ export function Dashboard({ agent }: { agent: boolean }) {
       {notice && <p role="status">{notice}</p>}
       {!rows ? (
         !notice ? (
-          "Loading progress…"
+          officer ? (
+            <LoadingRing />
+          ) : (
+            <div
+              role="status"
+              aria-label="Loading progress"
+              className="metrics"
+            >
+              {metrics.map(([key]) => (
+                <article className="loadCard" data-tone={key} key={key}>
+                  <Shimmer />
+                  <Shimmer />
+                  <Shimmer />
+                </article>
+              ))}
+            </div>
+          )
         ) : (
           <button
             onClick={() => {
@@ -578,7 +601,7 @@ function Insights({ month }: { month: string }) {
       {failed ? (
         <p role="alert">Analytics unavailable. Reopen Dashboard to retry.</p>
       ) : !data ? (
-        "Loading…"
+        <Shimmer label="Loading analytics" />
       ) : (
         <div className="grid">
           <section>

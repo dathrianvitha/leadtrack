@@ -175,3 +175,7 @@ Added the shared Yes/No dialog. No keeps the current view. Yes continues through
 
 Added per-session Back and Forward for workspace tabs, team directories, lead forms, details, dashboard drill-downs and target editing. Browser history stores an opaque session reference and index. Page state and scroll positions stay in memory until reload or logout. The first workspace page asks before leaving. Dirty forms prompt before navigating away.
 Typecheck, lint, build and all 13 release tests passed. Chrome covered Agent Dashboard Back and Forward plus offline entry and sign-out. Physical Android gestures and browser-specific exit behavior still need device confirmation.
+
+## Role-specific loading animations
+
+The initial workspace logo, card shimmers, DO progress ring and Agent cloud use request and sync states. Navigation stays mounted across tab loads. Reduced-motion settings disable these effects. Team counts refresh on returning to the owner Team page. Typecheck, lint, build and 14 tests passed. Updated a UI test to allow the unread meeting badge. Headless Chrome verified the sync cloud, no page overflow and completed tick with a 390×844 window. Physical phone review remains open.

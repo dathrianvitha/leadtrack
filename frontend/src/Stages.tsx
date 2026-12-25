@@ -1,3 +1,4 @@
+import { Shimmer } from "./Loading";
 import { useEffect, useState } from "react";
 export type Stage = {
   name: string;
@@ -127,6 +128,7 @@ export function Stages() {
       </p>
       {editor()}
       <p role="status">{message}</p>
+      {busy && !rows.length && <Shimmer label="Loading stages" />}
       {rows.map(editor)}
     </section>
   );

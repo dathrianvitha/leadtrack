@@ -1,3 +1,4 @@
+import { Shimmer } from "./Loading";
 import { meetingBadge } from "./MeetingBadge";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "./main";
@@ -202,6 +203,7 @@ export function Meetings({
         Refresh meetings
       </button>
       {error && <p role="alert">{error}</p>}
+      {!data && !error && <Shimmer label="Loading meetings" />}
       {data &&
         agent &&
         (data.leads.length ? (

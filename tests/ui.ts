@@ -162,7 +162,11 @@ test("Role homes, generic login error and sign out", async (t) => {
       assert.equal(doc.querySelector(".teamTile"), null);
       const clickText = (text: string) =>
         Array.from(doc.querySelectorAll("button"))
-          .find((b) => b.textContent === text)!
+          .find(
+            (b) =>
+              b.textContent === text ||
+              (text === "Meetings" && b.querySelector(".meetingBadge")),
+          )!
           .click();
       if (db.prepare("select id from meetings").get()) {
         clickText("Meetings");
@@ -416,4 +420,60 @@ test("TC26 shared session changes, history restore and cancelled CSV", async (t)
     doc.body.textContent || "",
     /Private sample|Fixture|Download CSV/,
   );
+});
+
+test("Workspace and role loaders follow requests without hiding navigation", async (t) => {
+  for (const role of ["owner", "do"]) {
+    const { window: w } = new JSDOM(readFileSync("dist/index.html", "utf8"), {
+      url: "https://example.test/",
+      runScripts: "outside-only",
+    });
+    t.after(() => w.close());
+    const doc = w.document;
+    const pending = new Map<string, (r: Response) => void>();
+    w.fetch = async (path) => {
+      if (path === "/api/home" || path === "/api/reports")
+        return new Promise<Response>((resolve) => pending.set(path, resolve));
+      return Response.json(
+        path === "/api/meeting-notifications" ? { count: 0, ids: [] } : [],
+      );
+    };
+    const home = () =>
+      Response.json({
+        me: { id: 1, role, name: "Test" },
+        users: [],
+        catalog: [],
+      });
+    async function wait(selector: string, visible = true) {
+      for (let i = 0; i < 100; i++) {
+        if (Boolean(doc.querySelector(selector)) === visible) return;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.fail(selector);
+    }
+    w.eval(readFileSync("dist/main.js", "utf8"));
+    await wait(".workspaceLoader");
+    pending.get("/api/home")!(home());
+    await wait("header nav");
+    const nav = doc.querySelector("header nav")!;
+    const click = (text: string) =>
+      Array.from(nav.querySelectorAll("button"))
+        .find((el) => el.textContent === text)!
+        .click();
+    click("Dashboard");
+    const loader = role === "owner" ? ".loadCard" : ".loadRing";
+    await wait(loader);
+    assert.equal(doc.querySelector("header nav"), nav);
+    assert.equal(doc.querySelector(".workspaceLoader"), null);
+    pending.get("/api/reports")!(
+      Response.json({ summary: [], all: [], options: {}, details: [] }),
+    );
+    await wait(loader, false);
+    if (role === "owner") {
+      click("Team");
+      await wait(".teamTile .loadLine");
+      pending.get("/api/home")!(home());
+      await wait(".teamTile .loadLine", false);
+    }
+  }
 });

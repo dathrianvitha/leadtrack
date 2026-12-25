@@ -13,6 +13,7 @@ import { useState, useEffect, useRef, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./main.css";
+import { WorkspaceLoader, Shimmer, SyncCloud } from "./Loading";
 import { Icon, Landscape } from "./Art";
 
 const roles = {
@@ -40,9 +41,11 @@ const brand = (
 );
 
 function OwnerDirectory({
+  loading,
   users,
   load,
 }: {
+  loading: boolean;
   users: User[];
   load: () => Promise<void>;
 }) {
@@ -70,11 +73,21 @@ function OwnerDirectory({
                   <Icon name={role === "do" ? "policies" : "Team"} />
                   Total {title}
                 </span>
-                <strong>{people.length}</strong>
-                <span className="teamStats">
-                  <span>{active} Active</span>
-                  <span>{people.length - active} Inactive</span>
-                </span>
+                <strong>
+                  {loading ? (
+                    <Shimmer label={"Loading " + title} />
+                  ) : (
+                    people.length
+                  )}
+                </strong>
+                {loading ? (
+                  <Shimmer />
+                ) : (
+                  <span className="teamStats">
+                    <span>{active} Active</span>
+                    <span>{people.length - active} Inactive</span>
+                  </span>
+                )}
                 <span>View {title} →</span>
               </button>
             );
@@ -249,10 +262,27 @@ function App({ logout }: { logout: () => void }) {
   const tab = navigation.page.tab;
   const [role, setRole] = useState("agent");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const lastTab = useRef(tab);
+  const requestId = useRef(0);
   async function load() {
-    const r = await fetch("/api/home", { cache: "no-store" });
-    setHome(r.ok ? await r.json() : null);
+    const id = ++requestId.current;
+    setRefreshing(true);
+    try {
+      const r = await fetch("/api/home", { cache: "no-store" });
+      if (!r.ok && r.status !== 401 && r.status !== 403) throw Error();
+      const next = r.ok ? await r.json() : null;
+      if (id === requestId.current) setHome(next);
+    } finally {
+      if (id === requestId.current) setRefreshing(false);
+    }
   }
+  useEffect(() => {
+    const changed = lastTab.current !== tab;
+    lastTab.current = tab;
+    if (changed && tab === "Team" && home?.me.role === "owner")
+      load().catch(() => setNotice("Could not refresh team counts."));
+  }, [tab, home?.me.role]);
   useEffect(() => {
     let active = true;
     function reconnect() {
@@ -354,7 +384,8 @@ function App({ logout }: { logout: () => void }) {
       </div>
     </>
   );
-  if (home === undefined) return <main>Opening workspace…</main>;
+  if (home === undefined || (!home && busy && refreshing))
+    return <WorkspaceLoader />;
   if (!home)
     return (
       <main className="login">
@@ -528,18 +559,29 @@ function App({ logout }: { logout: () => void }) {
               queue.message ||
               !queue.enabled) && (
               <section className="syncPanel">
-                <div role="status">
-                  <strong>
-                    {queue.online ? "Online" : "Offline"} ·{" "}
-                    {queue.running
-                      ? "Syncing…"
-                      : queue.rows.length + " pending"}
-                  </strong>
-                  <p>
-                    {queue.enabled
-                      ? queue.message
-                      : "Offline saving unavailable on this device."}
-                  </p>
+                <div className="syncStatus" role="status">
+                  <SyncCloud
+                    running={queue.running}
+                    done={
+                      queue.online &&
+                      !queue.running &&
+                      !queue.rows.length &&
+                      queue.message === "Lead synced."
+                    }
+                  />
+                  <div>
+                    <strong>
+                      {queue.online ? "Online" : "Offline"} ·{" "}
+                      {queue.running
+                        ? "Syncing…"
+                        : queue.rows.length + " pending"}
+                    </strong>
+                    <p>
+                      {queue.enabled
+                        ? queue.message
+                        : "Offline saving unavailable on this device."}
+                    </p>
+                  </div>
                 </div>
                 {queue.rows.length > 0 && !queue.paused && (
                   <button
@@ -568,7 +610,11 @@ function App({ logout }: { logout: () => void }) {
               onRead={meetingsBadge.update}
             />
           ) : tab === "Dashboard" ? (
-            <Dashboard key={me.id} agent={me.role === "agent"} />
+            <Dashboard
+              officer={me.role === "do"}
+              key={me.id}
+              agent={me.role === "agent"}
+            />
           ) : me.role === "agent" || tab === "Leads" ? (
             <Leads
               key={me.id + "-" + navigation.restore}
@@ -579,7 +625,11 @@ function App({ logout }: { logout: () => void }) {
           ) : tab === "Team" ? (
             <div className="grid">
               {owner ? (
-                <OwnerDirectory users={users} load={load} />
+                <OwnerDirectory
+                  loading={refreshing}
+                  users={users}
+                  load={load}
+                />
               ) : (
                 <section>
                   <h2>Directory · {users.length}</h2>

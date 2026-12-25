@@ -42,7 +42,10 @@ async function exercise() {
     await wait(label);
     for (let i = 0; i < 100; i++) {
       const button = Array.from(document.querySelectorAll("button")).find(
-        (b) => b.textContent.includes(label) && !b.disabled && b.getClientRects().length,
+        (b) =>
+          b.textContent.includes(label) &&
+          !b.disabled &&
+          b.getClientRects().length,
       );
       if (button) return button.click();
       await new Promise((resolve) => setTimeout(resolve, 30));
@@ -70,6 +73,8 @@ async function exercise() {
       await wait("Add lead");
       await add();
       await wait("Pending sync");
+      const cloud=document.querySelector(".syncCloud");
+      if(!cloud || !cloud.getClientRects().length || document.documentElement.scrollWidth>document.documentElement.clientWidth)throw Error("Offline indicator layout failed");
       await click("Sign out");
       if (!document.querySelector("dialog:modal"))
         throw Error("Missing sign out dialog");
@@ -115,6 +120,8 @@ async function exercise() {
     } else {
       await wait("Leads · 1");
       await wait("Lead synced.");
+      if (!document.querySelector('.syncCloud[data-state="done"]'))
+        throw Error("Missing sync checkmark");
       await add();
       await wait("Mobile already exists");
       await click("Correct lead");
@@ -213,6 +220,7 @@ const browser = spawn(
   process.env.CHROME_PATH,
   [
     "--headless",
+    "--window-size=390,844",
     "--disable-background-networking",
     "--no-first-run",
     "--user-data-dir=" + mkdtempSync(join(tmpdir(), "leadtrack-test-")),

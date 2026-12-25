@@ -1,5 +1,6 @@
 import type { Outbox, Pending } from "./outbox";
 import { useNavigation } from "./navigation";
+import { Shimmer } from "./Loading";
 import { Icon } from "./Art";
 import { useState, useEffect, type FormEvent } from "react";
 type Lead = {
@@ -171,7 +172,7 @@ export function Leads({
   if (!available)
     return (
       <section>
-        {warning || "Loading leads…"}
+        {warning || <Shimmer label="Loading leads" />}
         {error && <button onClick={() => load()}>Retry</button>}
       </section>
     );
