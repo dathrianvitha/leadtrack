@@ -501,10 +501,12 @@ test("Workspace and role loaders follow requests without hiding navigation", asy
 test("Password recovery submits email and strips reset token from the address bar", async (t) => {
   const html = readFileSync("dist/index.html", "utf8");
   const script = readFileSync("dist/main.js", "utf8");
-  for (const reset of [false, true]) {
+  for (const mode of ["request", "initial", "resume", "paste"]) {
+    const reset = mode !== "request";
     const token = randomUUID();
     const { window: w } = new JSDOM(html, {
-      url: "https://example.test/" + (reset ? "#reset=" + token : ""),
+      url:
+        "https://example.test/" + (mode === "initial" ? "#reset=" + token : ""),
       runScripts: "outside-only",
     });
     t.after(() => w.close());
@@ -530,7 +532,22 @@ test("Password recovery submits email and strips reset token from the address ba
       throw Error("Missing button " + label);
     };
     w.eval(script);
-    if (!reset) (await button("Forgot password?")).click();
+    if (mode === "resume") {
+      await button("Forgot password?");
+      w.location.hash = "reset=" + token;
+    }
+    if (!reset || mode === "paste") (await button("Forgot password?")).click();
+    if (mode === "paste") {
+      const use = await button("Open reset link");
+      const field = doc.querySelector<HTMLInputElement>('[name="link"]')!;
+      field.value = "https://other.test/#reset=" + token;
+      use.click();
+      await new Promise((r) => setTimeout(r, 20));
+      assert.match(doc.body.textContent!, /valid LeadTrack link/);
+      assert.equal(sent, undefined);
+      field.value = w.location.origin + "/#reset=" + token;
+      use.click();
+    }
     const submit = await button(reset ? "Update password" : "Send reset link");
     assert.equal(w.location.hash, "");
     const password = randomUUID();

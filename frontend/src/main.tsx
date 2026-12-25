@@ -1,4 +1,4 @@
-import { PasswordRecovery, recoveryToken } from "./PasswordRecovery";
+import { PasswordRecovery, takeRecoveryToken } from "./PasswordRecovery";
 import {
   Navigation,
   useNavigation,
@@ -253,7 +253,21 @@ function Workspace() {
 }
 function App({ logout }: { logout: () => void }) {
   const signOutDialog = useRef<HTMLDialogElement>(null);
-  const [recover, setRecover] = useState(recoveryToken !== null);
+  const [recover, setRecover] = useState(false);
+  const [recoveryToken, setRecoveryToken] = useState(takeRecoveryToken);
+  useEffect(() => {
+    function readLink() {
+      const token = takeRecoveryToken();
+      if (token !== null) setRecoveryToken(token);
+    }
+    window.addEventListener("hashchange", readLink);
+    window.addEventListener("pageshow", readLink);
+    readLink();
+    return () => {
+      window.removeEventListener("hashchange", readLink);
+      window.removeEventListener("pageshow", readLink);
+    };
+  }, []);
   const [visible, setVisible] = useState(false);
   const [home, setHome] = useState<Home | null>();
   const queue = useOutbox(home?.me.role === "agent" ? home.me.id : undefined);
@@ -396,14 +410,14 @@ function App({ logout }: { logout: () => void }) {
       </div>
     </>
   );
-  if (home === undefined || (!home && busy && refreshing))
-    return <WorkspaceLoader />;
-  if (recover)
+  if (recover || recoveryToken !== null)
     return (
       <main className="login">
         <section>
           {brand}
           <PasswordRecovery
+            key={recoveryToken ?? "request"}
+            openLink={setRecoveryToken}
             token={recoveryToken ?? undefined}
             back={() =>
               recoveryToken !== null ? location.reload() : setRecover(false)
@@ -415,6 +429,8 @@ function App({ logout }: { logout: () => void }) {
         </aside>
       </main>
     );
+  if (home === undefined || (!home && busy && refreshing))
+    return <WorkspaceLoader />;
   if (!home)
     return (
       <main className="login">

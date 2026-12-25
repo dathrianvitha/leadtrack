@@ -1,16 +1,23 @@
 import { useState, type FormEvent } from "react";
 
-export const recoveryToken = new URLSearchParams(location.hash.slice(1)).get(
-  "reset",
-);
-if (recoveryToken !== null)
-  history.replaceState(history.state, "", location.pathname + location.search);
+export function takeRecoveryToken() {
+  const token = new URLSearchParams(location.hash.slice(1)).get("reset");
+  if (token !== null)
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+  return token;
+}
 
 export function PasswordRecovery({
   token,
+  openLink,
   back,
 }: {
   token?: string;
+  openLink: (value: string) => void;
   back: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -111,6 +118,47 @@ export function PasswordRecovery({
         </form>
       )}
       <p role="status">{message}</p>
+      {token === undefined && (
+        <details>
+          <summary>Reset link opened the sign-in page?</summary>
+          <p>
+            Copy the button link from your latest LeadTrack email. Paste it only
+            here. Never share it.
+          </p>
+          <form
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const field = event.currentTarget.elements.namedItem(
+                "link",
+              ) as HTMLInputElement;
+              const raw = field.value.trim();
+              field.value = "";
+              const url = URL.canParse(raw) ? new URL(raw) : null;
+              const value =
+                url && new URLSearchParams(url.hash.slice(1)).get("reset");
+              if (
+                url?.origin !== location.origin ||
+                url.pathname !== "/" ||
+                !value ||
+                !/^[A-Za-z0-9_-]{20,256}$/.test(value)
+              ) {
+                setMessage(
+                  "Paste a valid LeadTrack link from your latest reset email.",
+                );
+                return;
+              }
+              openLink(value);
+            }}
+          >
+            <label>
+              Reset link
+              <input name="link" type="password" autoComplete="off" required />
+            </label>
+            <button disabled={busy}>Open reset link</button>
+          </form>
+        </details>
+      )}
       <button className="light" onClick={back} disabled={busy}>
         Back to sign in
       </button>
