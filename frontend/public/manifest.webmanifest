@@ -1,11 +1,11 @@
 {
   "id": "/",
-  "name": "LeadTrack",
-  "short_name": "LeadTrack",
+  "name": "LeadTrack Test",
+  "short_name": "LT Test",
   "description": "Track leads, visits and monthly targets.",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "background_color": "#f3f6f5",
   "theme_color": "#106953",
   "icons": [

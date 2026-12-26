@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { app } from "../backend/server/http.ts";
 import { open } from "../backend/server/db.ts";
 import { runInNewContext } from "node:vm";
-test("Install manifest, full-screen launch and real PNG dimensions", async (t) => {
+test("Preview manifest, standalone launch and real PNG dimensions", async (t) => {
   const db = open(true);
   const server = app(db).listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", () => r(true)));
@@ -25,8 +25,10 @@ test("Install manifest, full-screen launch and real PNG dimensions", async (t) =
   const m = await (
     await resource("/manifest.webmanifest", "application/manifest+json")
   ).json();
-  assert.equal(m.name, "LeadTrack");
-  assert.equal(m.display, "fullscreen");
+  assert.equal(m.name, "LeadTrack Test");
+  assert.equal(m.short_name, "LT Test");
+  assert.equal(m.id, "/");
+  assert.equal(m.display, "standalone");
   assert.equal(m.start_url, "/");
   assert.equal(m.scope, "/");
   const sizes = new Set<string>();
