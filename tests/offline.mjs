@@ -76,6 +76,7 @@ async function exercise() {
     await wait("Add lead");
     if (checkBack) {
       await wait("Scroll test 19");
+      if (innerWidth !== 360) throw Error("Expected 360 CSS pixels");
       const frames = [];
       let sampling = true;
       function sample() {
@@ -89,6 +90,20 @@ async function exercise() {
         if (sampling) requestAnimationFrame(sample);
       }
       sample();
+      await click("Dashboard");
+      await wait("My targets");
+      await click("Meetings");
+      await wait("My meetings");
+      // Simulate transient Android system bars during a non-scrolled Back.
+      document.documentElement.style.setProperty("--test-bar", "24px");
+      history.back();
+      await wait("My targets");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      document.documentElement.style.removeProperty("--test-bar");
+      history.back();
+      await wait("Scroll test 19");
+      if (frames.some((frame) => frame[2] !== 0))
+        throw Error("Unexpected scroll");
       window.scrollTo(0, 1400);
       const target = window.scrollY;
       if (target < 1000) throw Error("List too short");
@@ -292,6 +307,24 @@ const portServer = createServer(async (req, res) => {
     finish(value);
     return;
   }
+  if (req.url === "/phone") {
+    res.setHeader("Content-Type", "text/html");
+    res.end('<iframe width="360" height="740" src="/?back"></iframe>');
+    return;
+  }
+  if (process.env.CHECK_BACK && req.url === "/main.css") {
+    res.setHeader("Content-Type", "text/css");
+    res.end(
+      readFileSync("dist/main.css", "utf8")
+        .replaceAll("(display-mode:fullscreen)", "(min-width:0px)")
+        .replace(/env\(safe-area-inset-(top|bottom)\)/g, "var(--test-bar,0px)")
+        .replace(
+          /env\(safe-area-max-inset-(top|bottom),\s*var\(--test-bar,0px\)\)/g,
+          "24px",
+        ),
+    );
+    return;
+  }
   if (req.url === "/" || req.url === "/?back") {
     res.setHeader("Content-Type", "text/html");
     const html = readFileSync("dist/index.html", "utf8").replace(
@@ -319,12 +352,14 @@ const browser = spawn(
   process.env.CHROME_PATH,
   [
     "--headless",
-    "--force-prefers-reduced-motion",
+    ...(process.env.CHECK_BACK
+      ? ["--hide-scrollbars"]
+      : ["--force-prefers-reduced-motion"]),
     "--window-size=390,844",
     "--disable-background-networking",
     "--no-first-run",
     "--user-data-dir=" + mkdtempSync(join(tmpdir(), "leadtrack-test-")),
-    process.env.CHECK_BACK ? url + "/?back" : url,
+    process.env.CHECK_BACK ? url + "/phone" : url,
   ],
   { stdio: "ignore" },
 );

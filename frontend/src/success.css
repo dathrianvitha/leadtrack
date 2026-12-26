@@ -37,7 +37,7 @@
 }
 @media (max-width: 900px) {
   .saveSuccess {
-    bottom: calc(88px + env(safe-area-inset-bottom));
+    bottom: calc(88px + var(--bar-bottom));
   }
 }
 @media (prefers-reduced-motion: no-preference) {

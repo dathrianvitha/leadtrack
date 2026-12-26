@@ -1,3 +1,17 @@
+:root {
+  --bar-top: env(safe-area-inset-top);
+  --bar-bottom: env(safe-area-inset-bottom);
+}
+
+/* Immersive Android can reveal system bars during an edge swipe.
+   Reserve their static insets so the workspace does not reflow mid-gesture. */
+@media (display-mode: fullscreen) and (max-width: 900px) {
+  :root {
+    --bar-top: env(safe-area-max-inset-top, env(safe-area-inset-top));
+    --bar-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom));
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -879,7 +893,7 @@ header nav .moreNav {
   border: 1px solid #d1e4db;
   border-radius: 16px;
   padding: 6px;
-  inset: auto 12px calc(84px + env(safe-area-inset-bottom)) auto;
+  inset: auto 12px calc(84px + var(--bar-bottom)) auto;
   box-shadow: 0 8px 40px #0629252b;
 }
 #catalogMenu button {
@@ -946,7 +960,7 @@ header nav .moreNav {
     border-radius: 18px 18px 0 0;
     border-top: 1px solid #dce8e4;
     box-shadow: 0 -5px 18px #1137350d;
-    padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
+    padding: 7px 5px calc(7px + var(--bar-bottom));
     gap: 2px;
   }
   header nav > button,
@@ -966,10 +980,10 @@ header nav .moreNav {
     display: none;
   }
   header + main {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    padding-bottom: calc(90px + var(--bar-bottom));
   }
   html {
-    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(90px + var(--bar-bottom));
   }
   .welcome h1 {
     font-size: clamp(22px, 5vw, 30px);
@@ -1186,7 +1200,7 @@ header nav .moreNav {
 /* Keep forms and navigation clear of phone cutouts and on-screen controls. */
 @media (max-width: 900px) {
   body {
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--bar-top);
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   header nav {
