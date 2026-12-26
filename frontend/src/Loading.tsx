@@ -18,6 +18,7 @@ export function Shimmer({ label }: { label?: string }) {
   return (
     <span
       className="loadLine"
+      data-page-loading={label ? "" : undefined}
       role={label ? "status" : undefined}
       aria-label={label}
       aria-hidden={!label}
@@ -29,6 +30,7 @@ export function LoadingRing() {
   return (
     <div
       className="loadRing"
+      data-page-loading=""
       role="status"
       aria-label="Loading targets and performance"
     >

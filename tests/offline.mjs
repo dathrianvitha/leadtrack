@@ -13,7 +13,8 @@ async function exercise() {
   const real = window.fetch.bind(window);
   const report = (msg) => real("/result", { method: "POST", body: msg });
   const stage = Number(sessionStorage.step || 0);
-  let disconnected = stage === 0;
+  const checkBack = location.search === "?back";
+  let disconnected = !checkBack && stage === 0;
   let lost = stage === 1;
   let warn = false;
   window.confirm = () => {
@@ -24,6 +25,17 @@ async function exercise() {
   window.fetch = async (path, init) => {
     if (disconnected && path === "/api/sync") throw Error("Disconnected");
     const response = await real(path, init);
+    if (checkBack && path === "/api/leads") {
+      const data = await response.json();
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      data.rows = Array.from({ length: 20 }, (_, id) => ({
+        id,
+        name: "Scroll test " + id,
+        stage: "New",
+        mobile: "",
+      }));
+      return Response.json(data);
+    }
     if (path === "/api/sync" && lost) {
       lost = false;
       await response.json();
@@ -62,6 +74,30 @@ async function exercise() {
   };
   try {
     await wait("Add lead");
+    if (checkBack) {
+      await wait("Scroll test 19");
+      window.scrollTo(0, 1400);
+      const target = window.scrollY;
+      if (target < 1000) throw Error("List too short");
+      await click("Dashboard");
+      await wait("Monthly progress");
+      history.back();
+
+      for (
+        let i = 0;
+        i < 100 && !document.querySelector('[aria-label="Loading leads"]');
+        i++
+      )
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      if (!document.querySelector('[aria-label="Loading leads"]'))
+        throw Error("Missing loader");
+      const during = window.scrollY;
+      await wait("Scroll test 19");
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      if (during !== target || window.scrollY !== target)
+        throw Error("Back jump: " + [target, during, window.scrollY].join("/"));
+      return report("ok");
+    }
     if (stage === 0) {
       await click("Dashboard");
       await wait("Monthly progress");
@@ -206,7 +242,7 @@ const portServer = createServer(async (req, res) => {
     finish(value);
     return;
   }
-  if (req.url === "/") {
+  if (req.url === "/" || req.url === "/?back") {
     res.setHeader("Content-Type", "text/html");
     const html = readFileSync("dist/index.html", "utf8").replace(
       "<head>",
@@ -238,7 +274,7 @@ const browser = spawn(
     "--disable-background-networking",
     "--no-first-run",
     "--user-data-dir=" + mkdtempSync(join(tmpdir(), "leadtrack-test-")),
-    url,
+    process.env.CHECK_BACK ? url + "/?back" : url,
   ],
   { stdio: "ignore" },
 );
@@ -247,11 +283,14 @@ browser.once("exit", () => finish("Chrome exited"));
 const timer = setTimeout(() => finish("Timeout"), 45000);
 try {
   assert.equal(await result, "ok");
-  for (const table of ["leads", "sync_receipts"])
-    assert.equal(db.prepare("select count(*) as n from " + table).get().n, 2);
-  console.log(
-    "PASS Chrome IndexedDB: offline save, shell upgrade, user isolation, logout warning, reload, lost acknowledgement, duplicate correction and reconnect",
-  );
+  if (process.env.CHECK_BACK) console.log("PASS Chrome back scroll stability");
+  else
+    for (const table of ["leads", "sync_receipts"])
+      assert.equal(db.prepare("select count(*) as n from " + table).get().n, 2);
+  if (!process.env.CHECK_BACK)
+    console.log(
+      "PASS Chrome IndexedDB: offline save, shell upgrade, user isolation, logout warning, reload, lost acknowledgement, duplicate correction and reconnect",
+    );
 } finally {
   clearTimeout(timer);
   browser.kill();

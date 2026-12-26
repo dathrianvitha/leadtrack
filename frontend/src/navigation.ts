@@ -91,30 +91,36 @@ export function useWorkspaceNavigation(user: number | undefined, root: string) {
   useLayoutEffect(() => {
     if (!user) return;
     const y = stack.current[position.current]?.scroll ?? 0;
-    if (!y) {
-      document.documentElement.scrollTop = 0;
+    const root = document.documentElement;
+    const main = document.querySelector("header + main");
+    if (!y || !main || !main.querySelector("[data-page-loading]")) {
+      root.scrollTop = y;
       return;
     }
-    function scroll() {
-      document.documentElement.scrollTop = y;
-    }
-    scroll();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      scroll();
-      if (Math.abs(window.scrollY - y) < 2) observer.disconnect();
+    // Keep the saved offset reachable while the destination is just a loader.
+    // Never re-apply scroll positions as individual cards resize.
+    root.classList.add("restoringPage");
+    root.style.setProperty("--back-height", y + window.innerHeight + "px");
+    root.scrollTop = y;
+    const observer = new MutationObserver(() => {
+      if (!main.querySelector("[data-page-loading]")) stop();
     });
-    observer.observe(document.body);
-    const stop = () => observer.disconnect();
-    const timer = setTimeout(stop, 2000);
-    window.addEventListener("touchstart", stop);
-    window.addEventListener("wheel", stop);
-    return () => {
-      stop();
-      clearTimeout(timer);
+    function stop() {
+      observer.disconnect();
+      root.classList.remove("restoringPage");
+      root.style.removeProperty("--back-height");
       window.removeEventListener("touchstart", stop);
       window.removeEventListener("wheel", stop);
-    };
+    }
+    observer.observe(main, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-page-loading"],
+    });
+    window.addEventListener("touchstart", stop);
+    window.addEventListener("wheel", stop);
+    return stop;
   }, [restore, depth, user]);
   function update(patch: Partial<Page>) {
     const entry = stack.current[position.current];

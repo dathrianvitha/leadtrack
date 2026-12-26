@@ -100,7 +100,6 @@ export function Leads({
         setView(detail);
       } else {
         const loaded: List = await fetchData(endpoint);
-        setList(loaded);
         if (typeof nav.page.lead === "number") {
           const detail: Detail = await fetchData(
             endpoint + "/" + nav.page.lead,
@@ -112,6 +111,7 @@ export function Leads({
           setStage(loaded.stages[0] ?? "New");
           setView("new");
         } else setView(null);
+        setList(loaded);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Connection failed. Retry.");

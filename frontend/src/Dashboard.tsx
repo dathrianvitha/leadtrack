@@ -318,6 +318,7 @@ export function Dashboard({
             <div
               role="status"
               aria-label="Loading progress"
+              data-page-loading=""
               className="metrics"
             >
               {metrics.map(([key]) => (

@@ -1302,3 +1302,15 @@ header nav .moreNav {
 .signOutDialog button {
   min-width: 5rem;
 }
+
+/* Reserve space only during a history restore with pending page data. */
+html.restoringPage {
+  min-height: var(--back-height);
+  overflow-anchor: none;
+}
+html.restoringPage main > section > .loadLine[data-page-loading] {
+  position: fixed;
+  top: 45%;
+  left: 15%;
+  pointer-events: none;
+}

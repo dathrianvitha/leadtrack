@@ -488,7 +488,6 @@ function App({ logout }: { logout: () => void }) {
           e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
           if (current === t || !navigation.push({ tab: t })) return;
           setNotice("");
-          document.documentElement.scrollTop = 0;
         }}
       >
         <Icon name={t} />
