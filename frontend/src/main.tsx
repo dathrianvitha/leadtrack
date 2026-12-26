@@ -503,6 +503,8 @@ function App({ logout }: { logout: () => void }) {
       </button>
     );
   }
+  const showBack =
+    navigation.depth > 0 && !navigation.page.lead && !navigation.page.directory;
   return (
     <>
       <dialog
@@ -530,7 +532,18 @@ function App({ logout }: { logout: () => void }) {
         </div>
       </dialog>
       <header>
-        {brand}
+        <strong className="brand">
+          {showBack && (
+            <button
+              className="mobileBack"
+              aria-label="Back"
+              onClick={navigation.back}
+            >
+              ←
+            </button>
+          )}
+          <b aria-hidden="true">↗</b> LeadTrack
+        </strong>
         <button
           className="light logout"
           disabled={busy}
@@ -583,13 +596,11 @@ function App({ logout }: { logout: () => void }) {
             delete (e.target as HTMLFormElement).dataset.dirty;
           }}
         >
-          {navigation.depth > 0 &&
-            !navigation.page.lead &&
-            !navigation.page.directory && (
-              <button className="light" onClick={navigation.back}>
-                ← Back
-              </button>
-            )}
+          {showBack && (
+            <button className="light desktopBack" onClick={navigation.back}>
+              ← Back
+            </button>
+          )}
           <div className="welcome">
             <Landscape />
             <small>

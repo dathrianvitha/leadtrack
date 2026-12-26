@@ -1303,6 +1303,28 @@ header nav .moreNav {
   min-width: 5rem;
 }
 
+.mobileBack {
+  display: none;
+}
+@media (max-width: 900px) {
+  .desktopBack,
+  header .brand .mobileBack + b {
+    display: none;
+  }
+  header .brand b,
+  header .mobileBack {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 11px;
+    background: #09574f;
+    color: #dbffad;
+    font-size: 23px;
+  }
+}
+
 /* Reserve space only during a history restore with pending page data. */
 html.restoringPage {
   min-height: var(--back-height);

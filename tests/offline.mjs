@@ -76,11 +76,41 @@ async function exercise() {
     await wait("Add lead");
     if (checkBack) {
       await wait("Scroll test 19");
+      const frames = [];
+      let sampling = true;
+      function sample() {
+        const top = (selector) =>
+          document.querySelector(selector).getBoundingClientRect().top;
+        frames.push([
+          Math.round(top(".welcome") + window.scrollY),
+          Math.round(top("header nav")),
+          window.scrollY,
+        ]);
+        if (sampling) requestAnimationFrame(sample);
+      }
+      sample();
       window.scrollTo(0, 1400);
       const target = window.scrollY;
       if (target < 1000) throw Error("List too short");
       await click("Dashboard");
       await wait("Monthly progress");
+      await wait("My targets");
+      await click("Meetings");
+      await wait("My meetings");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      history.back();
+      await wait("My targets");
+      if (window.scrollY !== 0) throw Error("Dashboard shifted after Back");
+      const back = document.querySelector("header .mobileBack");
+      if (
+        !back?.offsetWidth ||
+        back.nextElementSibling.offsetWidth ||
+        document.documentElement.scrollWidth >
+          document.documentElement.clientWidth
+      )
+        throw Error("Mobile header layout");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const start = frames.length;
       history.back();
 
       for (
@@ -96,6 +126,26 @@ async function exercise() {
       await new Promise((resolve) => setTimeout(resolve, 80));
       if (during !== target || window.scrollY !== target)
         throw Error("Back jump: " + [target, during, window.scrollY].join("/"));
+      const firstRestored = frames.findIndex(
+        (frame, index) => index >= start && frame[2] === target,
+      );
+      if (
+        firstRestored < 0 ||
+        frames.slice(firstRestored).some((frame) => frame[2] !== target)
+      )
+        throw Error("Unstable scroll after Back");
+      sampling = false;
+      for (const index of [0, 1]) {
+        const values = frames.map((frame) => frame[index]);
+        if (Math.max(...values) - Math.min(...values) > 1)
+          throw Error(
+            ["Welcome", "Navigation"][index] +
+              " moved " +
+              Math.min(...values) +
+              " to " +
+              Math.max(...values),
+          );
+      }
       return report("ok");
     }
     if (stage === 0) {
