@@ -105,6 +105,11 @@ async function exercise() {
         ) throw Error("Planner layout at 360px");
       }
       checkPlan(false);
+      const filters = document.querySelector(".report > .filters");
+      const background = getComputedStyle(filters).backgroundImage;
+      if (background === "none" ||
+          background !== getComputedStyle(document.querySelector(".dayPlan")).backgroundImage)
+        throw Error("Report filters should match the planner background");
       await click("Start My Day");
       await wait("Overdue · 1 Jan");
       checkPlan(true);

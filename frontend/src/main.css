@@ -1351,6 +1351,7 @@ html.restoringPage main > section > .loadLine[data-page-loading] {
   pointer-events: none;
 }
 
+.report > .filters,
 .dayPlan,
 .insights .conversionFunnel {
   background: linear-gradient(150deg, #e1eeea, #f3f7f5 320px);
