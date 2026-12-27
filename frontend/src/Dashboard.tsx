@@ -611,7 +611,7 @@ function Insights({ month }: { month: string }) {
         <Shimmer label="Loading analytics" />
       ) : (
         <div className="grid">
-          <section>
+          <section className="conversionFunnel">
             <h2>Conversion funnel</h2>
             <p>
               {size} leads created this month in your current scope. Each lead

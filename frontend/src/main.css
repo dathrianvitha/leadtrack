@@ -1350,3 +1350,7 @@ html.restoringPage main > section > .loadLine[data-page-loading] {
   left: 15%;
   pointer-events: none;
 }
+
+.insights .conversionFunnel {
+  background: linear-gradient(150deg, #e1eeea, #f3f7f5 320px);
+}
