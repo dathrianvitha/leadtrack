@@ -110,6 +110,25 @@ async function exercise() {
       if (background === "none" ||
           background !== getComputedStyle(document.querySelector(".dayPlan")).backgroundImage)
         throw Error("Report filters should match the planner background");
+      const summary = filters.querySelector("summary");
+      for (const expanded of [false, true]) {
+        if (filters.open !== expanded) summary.click();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const box = filters.getBoundingClientRect();
+        const style = getComputedStyle(filters);
+        if (filters.open !== expanded || filters.scrollWidth > filters.clientWidth ||
+            parseFloat(style.borderRadius) < 1 || style.borderLeftWidth !== "1px" ||
+            style.borderRightWidth !== "1px" || style.backgroundImage !== background)
+          throw Error("Filter panel edges at 360px");
+        for (const el of filters.querySelectorAll(expanded ? "summary, input, select, button" : "summary")) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width && (rect.left < box.left + 12 || rect.right > box.right - 12 ||
+              rect.bottom > box.bottom - (expanded ? 12 : 0)))
+            throw Error("Filter content exceeds panel inset: " + [el.tagName,expanded,box.left,box.right,box.bottom,rect.left,rect.right,rect.bottom]);
+        }
+      }
+      summary.click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       await click("Start My Day");
       await wait("Overdue · 1 Jan");
       checkPlan(true);

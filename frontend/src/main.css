@@ -328,9 +328,20 @@ nav {
 }
 
 .filters {
+  --filter-inset: clamp(14px, 3vw, 24px);
   margin: 14px 0;
-  border-block: 1px solid #dce7e3;
-  padding: 6px 0;
+  border: 1px solid #c7dad4;
+  border-radius: 18px;
+  padding: 0 var(--filter-inset);
+}
+.filters > summary {
+  padding: 16px 0;
+}
+.filters[open] {
+  padding-bottom: var(--filter-inset);
+}
+.filters[open] > summary {
+  border-bottom: 1px solid #c7dad4;
 }
 .filters select,
 .filters input {
