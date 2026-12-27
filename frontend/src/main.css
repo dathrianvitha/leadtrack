@@ -420,17 +420,13 @@ header .logout {
   overflow: hidden;
   background: linear-gradient(115deg, #073c3b, #08685a 70%, #268574);
 }
-.landscape {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  z-index: -1;
-  height: 100%;
+.leadArtwork {
   pointer-events: none;
+  display: block;
+  filter: drop-shadow(0 6px 8px #003a3326);
 }
-aside .landscape {
-  height: auto;
-  width: 148%;
+.login .leadArtwork {
+  width: 88%;
 }
 aside::before {
   content: "";
@@ -460,8 +456,15 @@ aside::before {
   margin: 7px 0;
   letter-spacing: -0.045em;
 }
-.welcome .landscape {
-  max-width: 50%;
+.welcome .leadArtwork {
+  position: absolute;
+  right: 3%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32%;
+  height: 94%;
+  max-width: 260px;
+  z-index: -1;
 }
 .welcome p,
 .welcome h1 {
@@ -694,13 +697,14 @@ progress::-moz-progress-bar {
   }
   .welcome h1 {
     font-size: 25px;
-    max-width: 83%;
+    max-width: 68%;
   }
   .welcome p {
     font-size: 13px;
   }
-  .welcome .landscape {
-    max-width: 45%;
+  .welcome .leadArtwork {
+    right: 2%;
+    width: 31%;
   }
   section {
     padding: 15px;
@@ -998,7 +1002,7 @@ header nav .moreNav {
   }
   .welcome h1 {
     font-size: clamp(22px, 5vw, 30px);
-    max-width: 75%;
+    max-width: 68%;
   }
   .welcome time {
     font-size: 13px;

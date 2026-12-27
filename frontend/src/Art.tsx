@@ -32,49 +32,157 @@ export function Icon({ name }: { name: string }) {
     </svg>
   );
 }
-export function Landscape() {
+export function LeadArtwork() {
   return (
     <svg
-      className="landscape"
+      className="leadArtwork"
       aria-hidden="true"
-      viewBox="0 0 600 300"
-      preserveAspectRatio="xMaxYMax meet"
+      viewBox="0 0 360 272"
+      fill="none"
     >
-      <circle cx="448" cy="127" r="116" fill="#cdf6bc" opacity=".07" />
-      <circle cx="448" cy="127" r="85" fill="#cdf6bc" opacity=".1" />
-      <circle cx="448" cy="127" r="56" fill="#ffe4a4" />
-      <path
-        fill="#65bf9e"
-        d="M0 290 Q90 178 175 204 T338 166 Q410 121 463 146 T600 97V300H0Z"
+      <defs>
+        <linearGradient id="ltPaper" x2=".65" y2="1">
+          <stop stopColor="#fff" />
+          <stop offset="1" stopColor="#c4efe2" />
+        </linearGradient>
+        <linearGradient id="ltMint" x2=".3" y2="1">
+          <stop stopColor="#a5efcc" />
+          <stop offset="1" stopColor="#21a58b" />
+        </linearGradient>
+        <linearGradient id="ltGold" x2=".7" y2="1">
+          <stop stopColor="#fff5be" />
+          <stop offset="1" stopColor="#ffbc60" />
+        </linearGradient>
+      </defs>
+      <ellipse
+        cx="181"
+        cy="135"
+        rx="166"
+        ry="86"
+        transform="rotate(-21 181 135)"
+        stroke="#aff2dc"
+        strokeOpacity=".42"
+        strokeDasharray="4 8"
+        strokeWidth="2"
       />
-      <path fill="#309882" d="M0 286Q148 140 300 207T600 130V300H0Z" />
+      <g transform="rotate(-7 182 133)">
+        <rect
+          x="80"
+          y="49"
+          width="218"
+          height="181"
+          rx="23"
+          fill="#033d38"
+          opacity=".35"
+        />
+        <rect x="80" y="39" width="218" height="181" rx="23" fill="#6bbfae" />
+        <rect
+          x="80"
+          y="33"
+          width="218"
+          height="181"
+          rx="23"
+          fill="url(#ltPaper)"
+        />
+        <path
+          d="M108 60h37"
+          stroke="#26977f"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M252 60h16"
+          stroke="#99cfc2"
+          strokeWidth="7"
+          strokeDasharray="1 12"
+          strokeLinecap="round"
+        />
+        <path
+          d="M106 91H270M106 124H270M106 157H270"
+          stroke="#bddfd8"
+          strokeWidth="2"
+          strokeDasharray="5 5"
+        />
+        {[33, 54, 75, 97].map((height, i) => (
+          <rect
+            key={height}
+            x={113 + i * 42}
+            y={189 - height}
+            width="26"
+            height={height}
+            rx="6"
+            fill="url(#ltMint)"
+          />
+        ))}
+        <path
+          d="M112 135l45-35 30 5 59-40m-26 1 26-1-5 25"
+          stroke="#08695c"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+      <g transform="rotate(7 100 187)">
+        <rect
+          x="29"
+          y="154"
+          width="147"
+          height="79"
+          rx="18"
+          fill="#053f3a"
+          opacity=".45"
+        />
+        <rect
+          x="29"
+          y="147"
+          width="147"
+          height="79"
+          rx="18"
+          fill="url(#ltPaper)"
+        />
+        <circle cx="68" cy="186" r="26" fill="#c0ebdb" />
+        <circle cx="68" cy="178" r="9" fill="#117966" />
+        <path d="M51 199c3-15 31-15 34 0a22 22 0 0 1-34 0" fill="#117966" />
+        <path
+          d="M108 179h46"
+          stroke="#247b6c"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M108 195h29"
+          stroke="#8ac5b7"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+      </g>
+      <g transform="rotate(9 279 194)">
+        <path
+          d="M279 139l53 19v31q0 44-53 66-53-22-53-66v-31z"
+          fill="#06483e"
+          opacity=".4"
+        />
+        <path
+          d="M279 132l53 19v31q0 44-53 66-53-22-53-66v-31z"
+          fill="url(#ltGold)"
+          stroke="#fff0b4"
+          strokeWidth="3"
+        />
+        <path
+          d="M279 145l41 15v22q0 34-41 53-41-19-41-53v-22z"
+          fill="#11695d"
+        />
+        <path
+          d="M258 187l15 15 28-32"
+          stroke="#fff6cc"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
       <path
-        fill="#116c61"
-        d="M0 300Q127 250 244 260T455 200Q530 130 600 172V300Z"
-      />
-      <path fill="#0b4b49" d="M0 300Q180 225 310 272T600 206V300Z" />
-      <path
-        d="M140 300C235 225 420 268 373 224S301 196 435 161"
-        fill="none"
-        stroke="#e0f7be"
-        strokeWidth="3"
-        strokeDasharray="6 9"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="435"
-        cy="161"
-        r="11"
-        fill="#174c47"
-        stroke="#edffc7"
-        strokeWidth="5"
-      />
-      <path
-        d="M278 95q10-3 17 6 3-12 14-14M319 67q7-2 12 4 3-8 11-10"
-        stroke="#e5ffde"
-        strokeWidth="3"
-        strokeLinecap="round"
-        fill="none"
+        d="M42 58l4 14 14 4-14 4-4 14-4-14-14-4 14-4zM322 67l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"
+        fill="#c6f6dc"
       />
     </svg>
   );

@@ -17,7 +17,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./main.css";
 import { WorkspaceLoader, Shimmer, SyncCloud } from "./Loading";
-import { Icon, Landscape } from "./Art";
+import { Icon, LeadArtwork } from "./Art";
 
 const roles = {
   owner: "Master Admin",
@@ -425,7 +425,7 @@ function App({ logout }: { logout: () => void }) {
           />
         </section>
         <aside aria-hidden="true">
-          <Landscape />
+          <LeadArtwork />
         </aside>
       </main>
     );
@@ -467,7 +467,7 @@ function App({ logout }: { logout: () => void }) {
           <footer>Need access? Contact your team administrator.</footer>
         </section>
         <aside aria-hidden="true">
-          <Landscape />
+          <LeadArtwork />
         </aside>
       </main>
     );
@@ -602,7 +602,7 @@ function App({ logout }: { logout: () => void }) {
             </button>
           )}
           <div className="welcome">
-            <Landscape />
+            <LeadArtwork />
             <small>
               {roles[me.role]} ·{" "}
               {me.role === "agent"

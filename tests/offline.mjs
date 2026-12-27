@@ -78,6 +78,10 @@ async function exercise() {
     if (checkBack) {
       await wait("Scroll test 19");
       if (innerWidth !== 360) throw Error("Expected 360 CSS pixels");
+      const artwork = document.querySelector(".welcome .leadArtwork").getBoundingClientRect();
+      const greeting = document.querySelector(".welcome h1").getBoundingClientRect();
+      if (!artwork.width || artwork.right > innerWidth || artwork.left < greeting.right)
+        throw Error("Welcome illustration overlaps the greeting at 360px");
       const frames = [];
       let sampling = true;
       function sample() {
