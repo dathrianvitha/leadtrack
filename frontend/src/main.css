@@ -1351,6 +1351,120 @@ html.restoringPage main > section > .loadLine[data-page-loading] {
   pointer-events: none;
 }
 
+.dayPlan,
 .insights .conversionFunnel {
   background: linear-gradient(150deg, #e1eeea, #f3f7f5 320px);
 }
+.dayPlan {
+  --plan-display: "Century Gothic", "Avenir Next", "Google Sans", "Roboto", sans-serif;
+  font: 400 .9375rem/1.5 "Bahnschrift", "Roboto", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #153832;
+  border: 1px solid #c7dad4;
+  border-radius: 18px;
+  padding: clamp(14px, 3vw, 24px);
+  margin: 0 0 20px;
+  box-shadow: 0 2px 6px #183f3908;
+}
+.dayPlan .planHead, .dayPlan h2, .dayPlan button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dayPlan .planHead {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.dayPlan h2 {
+  margin: 0;
+  font: inherit;
+  font-family: var(--plan-display);
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.dayPlan h2 svg { color: #335954; }
+.dayPlan .planHead time, .dayPlan small, .dayPlan p {
+  font: inherit;
+  font-size: .8125rem;
+  color: #455f59;
+}
+.dayPlan .planCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 15px 0;
+  padding: 14px 0;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #274945, #213b3e);
+}
+.dayPlan .planCounts span {
+  padding: 0 3px;
+  text-align: center;
+  color: #d5e5e1;
+  font-size: .8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dayPlan .planCounts span + span { border-left: 1px solid #ffffff30; }
+.dayPlan .planCounts span:first-child strong { color: #ffceb5; }
+.dayPlan .planCounts span:last-child strong { color: #cadff4; }
+.dayPlan .planCounts strong {
+  color: #c1f0dc;
+  display: block;
+  font-family: var(--plan-display);
+  font-size: 1.625rem;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.dayPlan button {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  box-shadow: none;
+}
+.dayPlan .planToggle, .dayPlan h3, .dayPlan .planTask span {
+  font-family: var(--plan-display);
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+.dayPlan .planTask small { font-family: "Bahnschrift", "Roboto", system-ui, sans-serif; letter-spacing: normal; }
+.dayPlan .planToggle {
+  justify-content: center;
+  background: #f9fcfb;
+  border: 1px solid #bed4cb;
+  color: #204d46;
+}
+.dayPlan .planToggle[aria-expanded="true"] { background: #d9e9e3; color: #234f48; }
+.dayPlan button::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+}
+.dayPlan .planToggle::after { transform: translateY(-2px) rotate(45deg); }
+.dayPlan .planToggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.dayPlan h3 { font-size: 1rem; margin: 20px 0 2px; }
+.dayPlan .planTask {
+  background: transparent;
+  border-radius: 0;
+  padding: 14px 4px;
+  text-align: left;
+  color: inherit;
+  border: none;
+  border-bottom: 1px solid #d0dfdb;
+}
+.dayPlan .planTask:last-child { border: none; padding-bottom: 4px; }
+.dayPlan .planTask:hover { background: #f6faf9; }
+.dayPlan .planTask::after { color: #54736d; }
+.dayPlan .planTask span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dayPlan .planTask time { font-size: .8125rem; white-space: nowrap; }
+.dayPlan .planTask small { display: block; margin-top: 3px; }
+.dayPlan .planTask .planDue { color: #086555; font-weight: 600; }
+.dayPlan .planTask .planLate { color: #a33824; }

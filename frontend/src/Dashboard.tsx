@@ -1,3 +1,4 @@
+import { DailyPlanner } from "./DailyPlanner";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigation } from "./navigation";
 import { LoadingRing, Shimmer } from "./Loading";
@@ -174,6 +175,7 @@ export function Dashboard({
   }
   return (
     <section className="report">
+      {agent && !metric && <DailyPlanner />}
       <div className="leadbar">
         <h2>Monthly progress</h2>
         <small>IST</small>

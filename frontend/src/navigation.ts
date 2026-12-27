@@ -9,6 +9,8 @@ import {
 type Page = {
   tab: string;
   directory?: "do" | "agent";
+  planner?: boolean;
+  meeting?: number;
   lead?: number | "new";
   correction?: string;
   metric?: string;
@@ -135,7 +137,7 @@ export function useWorkspaceNavigation(user: number | undefined, root: string) {
     const entry = stack.current[index];
     if (!entry) return false;
     entry.scroll = window.scrollY;
-    const next = patch.tab ? { tab: patch.tab } : { ...entry.page, ...patch };
+    const next = patch.tab ? { ...patch, tab: patch.tab } : { ...entry.page, ...patch };
     stack.current.splice(index + 1, Infinity, { page: next, scroll: 0 });
     position.current = index + 1;
     history.pushState({ ...history.state, index: index + 1 }, "");

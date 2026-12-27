@@ -31,6 +31,7 @@ async function exercise() {
       data.rows = Array.from({ length: 20 }, (_, id) => ({
         id,
         name: "Scroll test " + id,
+        followup: id === 1 ? "2020-01-01" : "",
         stage: "New",
         mobile: "",
       }));
@@ -92,6 +93,23 @@ async function exercise() {
       sample();
       await click("Dashboard");
       await wait("My targets");
+      await wait("Start My Day");
+      function checkPlan(expanded) {
+        const card = document.querySelector(".dayPlan");
+        const toggle = card.querySelector(".planToggle");
+        if (
+          toggle.getAttribute("aria-expanded") !== String(expanded) ||
+          card.getBoundingClientRect().right > innerWidth ||
+          card.scrollWidth > card.clientWidth ||
+          toggle.getBoundingClientRect().height < 44
+        ) throw Error("Planner layout at 360px");
+      }
+      checkPlan(false);
+      await click("Start My Day");
+      await wait("Overdue · 1 Jan");
+      checkPlan(true);
+      await click("Hide plan");
+      await wait("Start My Day");
       await click("Meetings");
       await wait("My meetings");
       // Simulate transient Android system bars during a non-scrolled Back.

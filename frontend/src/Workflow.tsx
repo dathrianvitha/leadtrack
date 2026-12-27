@@ -1,3 +1,4 @@
+import { useNavigation } from "./navigation";
 import { Icon } from "./Art";
 import { Shimmer } from "./Loading";
 import { meetingBadge } from "./MeetingBadge";
@@ -13,7 +14,7 @@ type Meeting = {
   reason: string | null;
   outcome: string | null;
 };
-type Inbox = {
+export type Inbox = {
   rows: Meeting[];
   recipients: User[];
   leads: { id: number; name: string; mobile: string }[];
@@ -144,6 +145,7 @@ export function Meetings({
   agent: boolean;
   onRead?: (count: number) => void;
 }) {
+  const selected = useNavigation().page.meeting;
   const [data, setData] = useState<Inbox>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -154,7 +156,12 @@ export function Meetings({
       setData(undefined);
       throw Error("Unable to open meetings. Sign in again.");
     }
-    setData(await r.json());
+    const inbox: Inbox = await r.json();
+    if (selected)
+      inbox.rows.sort(
+        (a, b) => Number(b.id === selected) - Number(a.id === selected),
+      );
+    setData(inbox);
     if (badge?.ids.length)
       void meetingBadge(badge.ids)
         .then((data) => onRead?.(data.count))

@@ -19,7 +19,7 @@ type Lead = {
   occupation: string;
   revision: number;
 };
-type List = {
+export type List = {
   config?: import("./Stages").Stage[];
   rows: Lead[];
   stages: string[];
@@ -325,7 +325,7 @@ export function Leads({
   return (
     <>
       <button disabled={busy} className="light" onClick={nav.back}>
-        ← All leads
+        {nav.page.planner ? "← Daily plan" : "← All leads"}
       </button>
       <div className="grid leadgrid">
         <section>

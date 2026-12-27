@@ -1,3 +1,4 @@
+import { dailyPlan } from "../frontend/src/planner.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -50,6 +51,7 @@ test("Role homes, generic login error and sign out", async (t) => {
     this.open = false;
   };
   let cookie = "";
+  w.AbortController = AbortController;
   let offlineLogout = false;
   w.fetch = async (path, init) => {
     if (offlineLogout && path === "/api/logout") throw Error("offline");
@@ -225,6 +227,7 @@ test("Role homes, generic login error and sign out", async (t) => {
       assert.equal(input("name").value, "Demo customer");
       w.confirm = () => true;
       input("mobile").value = "9000000002";
+      input("followup").value = "2020-01-01";
       input("visit").click();
       click("Save lead");
       await wait("Visit logged");
@@ -232,6 +235,13 @@ test("Role homes, generic login error and sign out", async (t) => {
         doc.querySelector(".saveSuccess")?.textContent,
         "Lead saved",
       );
+      click("Dashboard");
+      await wait("Start My Day");
+      click("Start My Day");
+      await wait("Overdue · 1 Jan");
+      doc.querySelector<HTMLButtonElement>(".planTask")!.click();
+      await wait("Save changes");
+      assert.equal(input("name").value, "Demo customer");
       const stage = doc.querySelector(
         "select[name=stage]",
       ) as HTMLSelectElement;
@@ -242,7 +252,9 @@ test("Role homes, generic login error and sign out", async (t) => {
       click("Save changes");
       await wait("New → Policy Issued");
       assert.ok(doc.querySelector(".saveSuccess .policyStars"));
-      click("← All leads");
+      click("← Daily plan");
+      await wait("No outstanding follow-ups");
+      click("Leads");
       await wait("+ Add lead");
       assert.ok(doc.body.textContent?.includes("Demo customer"));
       assert.equal(
@@ -257,6 +269,7 @@ test("Role homes, generic login error and sign out", async (t) => {
       await wait("Save changes");
       click("Dashboard");
       await wait("25%");
+      await wait("No outstanding follow-ups");
       assert.equal(doc.querySelectorAll(".completedTarget").length, 1);
       await wait("₹123.45");
       w.history.back();
@@ -563,4 +576,35 @@ test("Password recovery submits email and strips reset token from the address ba
       await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(sent, reset ? { tokenHash: token, password } : { email });
   }
+});
+
+test("Planner respects IST midnight and only shows scheduled or completed meetings", () => {
+  const now = Date.parse("2026-02-01T18:30:00Z");
+  const rows = [
+    "Accepted",
+    "Pending",
+    "Completed",
+    "Rescheduled",
+    "Declined",
+    "Accepted",
+  ].map((status, id) => ({
+    id,
+    status,
+    scheduled: now + id - 1,
+    title: "",
+    sender: "",
+    receiver: "",
+    reason: null,
+    outcome: null,
+  }));
+  const plan = dailyPlan(
+    { rows: [], config: [], stages: [], catalog: [] },
+    { rows, recipients: [], leads: [] },
+    now,
+  );
+  assert.equal(plan.today, "2026-02-02");
+  assert.deepEqual(
+    plan.meetings.map((m) => m.id),
+    [2, 3, 5],
+  );
 });
